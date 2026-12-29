@@ -28,7 +28,13 @@ Open https://evanboyar.github.io/rfBurner/ in Chrome, on a computer or an Androi
 
 To use it offline on a computer, download `index.html` and open that in Chrome. A downloaded copy won't work on Android, because Chrome there only reaches USB adapters from an `https://` address. On a phone, the app talks to FTDI and Silicon Labs adapters directly over WebUSB.
 
-During an update the app keeps the screen on, ignores pull-to-refresh, and catches a stray back swipe. It tells you if the phone refuses to keep the screen on, which battery saver can cause. It can't stop the phone's power button or a switch to another app, so leave those alone until the update finishes.
+On a phone, the app looks after itself during an update:
+
+- It keeps the screen on, and tells you if the phone won't allow that.
+- It ignores pull-to-refresh and catches the Back gesture. Chrome may still let a second Back press through, so the app warns you after the first.
+- If Android pauses the page for a while, it picks up where it was when you come back.
+
+It can't stop the power button or a switch to another app. Android may close the page if you do either, so leave the phone alone until the update finishes.
 
 On Ubuntu, if the adapter won't open, run `sudo usermod -aG dialout $USER`, then log out and back in.
 
@@ -39,8 +45,8 @@ The app shows the keys to hold for each part, and what to look for afterwards.
 | Part | What you see |
 | --- | --- |
 | MAIN | A blank display and no lights. The app checks the radio is in this mode before it writes anything. |
-| DSP | Only the left MEM light, in green, in the row above the main dial. |
-| TFT | Only the right VFO-A light, in red, in the same row. |
+| DSP | Only the left MEM light is on, in green, in the row above the main dial. |
+| TFT | Only the right VFO-A light is on, in red, in the same row. |
 
 If the DSP or TFT light blinks, the radio had a problem with the serial line. Turn it off and start again.
 

@@ -1,5 +1,10 @@
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const T=1;                                  // time scale
+/* A clock for time limits. Android stops the whole page when another app is in front, while the radio carries on.
+   Stopped time doesn't count, so an answer that is already waiting still gets read when the page wakes up. */
+let beat=performance.now(),slept=0;
+const clock=()=>{const t=performance.now(),gap=t-beat;beat=t;if(gap>2500)slept+=gap-250;return t-slept};
+setInterval(clock,250);
 class Fault extends Error{constructor(kind,at,extra){super(kind);this.kind=kind;this.at=at;Object.assign(this,extra)}}
 
 /* ---------------------------------------------------------------- log */
@@ -113,20 +118,21 @@ class Link{
     this.gone=this.live;this.wake?.();
   }
   async byte(ms){
-    const end=performance.now()+ms;
+    const end=clock()+ms;
     for(;;){
       if(this.q.length)return this.q.shift();
       if(this.gone)throw new Fault('gone');
-      const left=end-performance.now();if(left<=0)return null;
+      const left=end-clock();if(left<=0)return null;
       await new Promise(r=>{const t=setTimeout(r,left);this.wake=()=>{clearTimeout(t);r()}});
     }
   }
-  async bytes(n,ms){const end=performance.now()+ms,o=[];while(o.length<n){const b=await this.byte(end-performance.now());if(b===null)return o.length?o:null;o.push(b)}return o}
+  async bytes(n,ms){const end=clock()+ms,o=[];while(o.length<n){const b=await this.byte(end-clock());if(b===null)return o.length?o:null;o.push(b)}return o}
   async send(bytes){
     if(!this.port.writable)throw new Fault('gone');
     const w=this.port.writable.getWriter();
-    try{await Promise.race([w.write(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)),sleep(20000).then(()=>{throw new Fault('stopped')})])}
-    catch(e){throw e instanceof Fault?e:new Fault('gone')}finally{w.releaseLock()}
+    let t;const end=clock()+20000,late=new Promise((_,no)=>{const look=()=>{const left=end-clock();if(left>0)t=setTimeout(look,left);else no(new Fault('stopped'))};look()});
+    try{await Promise.race([w.write(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)),late])}
+    catch(e){throw e instanceof Fault?e:new Fault('gone')}finally{clearTimeout(t);w.releaseLock()}
   }
   async close(){this.live=false;try{await this.reader?.cancel()}catch{}try{await this.done}catch{}try{await this.port.close()}catch{}}
 }
@@ -140,7 +146,7 @@ const ALLOWED=/^(;|ID;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|
 class Cat{
   constructor(link){this.link=link}
   put(s){if(!ALLOWED.test(s))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
-  async line(ms=900){let s='';const end=performance.now()+ms;for(;;){const b=await this.link.byte(end-performance.now());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59)return s}}
+  async line(ms=900){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59)return s}}
   async sync(){                                        // after any doubt: clear the line and make sure the radio is listening
     for(let i=0;i<4;i++){await sleep(120);this.link.q.length=0;await this.put(';');await sleep(120);this.link.q.length=0;await this.put('ID;');if(/^ID058[0-3];$/.test(await this.line()||''))return}
     throw new Fault('quiet');
@@ -352,8 +358,8 @@ async function restoreAlign(cat,d,tick){let i=0;for(const[a,v]of d){tick('align'
 /* ================================================================ update: DSP. Protocol of Yaesu's FW-DSP */
 const ACK=6,NAK=21,BLOCK=1024;
 async function reply(link,ms){          // true, false, or null if the radio said nothing
-  const end=performance.now()+ms;
-  for(;;){const b=await link.byte(Math.max(0,end-performance.now()));if(b===null)return null;if(b===ACK)return true;if(b===NAK)return false}
+  const end=clock()+ms;
+  for(;;){const b=await link.byte(Math.max(0,end-clock()));if(b===null)return null;if(b===ACK)return true;if(b===NAK)return false}
 }
 async function writeDsp(port,f,tick){
   const link=new Link(port);await link.open(38400);
@@ -433,9 +439,9 @@ async function writeMain(port,f,tick){
 const TFTDATA=246;
 const packet=(cmd,d=[])=>{const p=new Uint8Array(d.length+5);p[0]=2;p[1]=cmd;p[2]=d.length+5;p.set(d,3);p[p.length-2]=3;let s=0;for(const x of p)s+=x;p[p.length-1]=s;return p};
 async function readPacket(link,ms){
-  const end=performance.now()+ms,q=[];
+  const end=clock()+ms,q=[];
   for(;;){
-    const b=await link.byte(Math.max(0,end-performance.now()));if(b===null)return null;q.push(b);
+    const b=await link.byte(Math.max(0,end-clock()));if(b===null)return null;q.push(b);
     while(q.length){
       if(q[0]!==2||(q.length>2&&q[2]<5)){q.shift();continue}
       if(q.length<3||q.length<q[2])break;

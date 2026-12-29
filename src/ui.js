@@ -23,12 +23,12 @@ const PART={
     foot:'The processor’s built-in loader. Updates can’t change it.',cells:168},
   dsp:{name:'DSP',what:'Processes the audio',size:'About 1 minute',
     steps:['Turn the radio off with its POWER key. Leave the power supply on.','Hold MOX and BK-IN.','Keep holding them and press POWER.'],
-    look:lights(0,'#3ddc3a','Only the left MEM light is on, in green')+'<p>In the row above the main dial, only the <b>green MEM light</b> is on. Go by that light, whatever the display shows. If it blinks, turn the radio off and start again.</p>',lamp:'green MEM light',
+    look:lights(0,'#3ddc3a','Only the left MEM light is on, in green')+'<p>In the row above the main dial, only the <b>left MEM light</b> is on, in <b>green</b>. Go by that light, whatever the display shows. If it blinks, turn the radio off and start again.</p>',lamp:'left MEM light on, in green',
     pic:()=>`${hold(key('MOX','hold'),key('BK-IN','hold'))}<div><p>and press</p>${key('POWER','pw tap')}</div>`,
     foot:'The DSP’s startup area. Updates don’t touch it.',cells:147},
   tft:{name:'TFT',what:'Draws the display',size:'About 5 to 8 minutes',
     steps:['Turn the radio off with its POWER key. Leave the power supply on.','Hold NOTCH and CONT/APF.','Keep holding them and press POWER.'],
-    look:lights(3,'#ff3b30','Only the right VFO-A light is on, in red')+'<p>In the row above the main dial, only the <b>red VFO-A light</b> is on. Go by that light, whatever the display shows. If it blinks, turn the radio off and start again.</p>',lamp:'red VFO-A light',
+    look:lights(3,'#ff3b30','Only the right VFO-A light is on, in red')+'<p>In the row above the main dial, only the <b>right VFO-A light</b> is on, in <b>red</b>. Go by that light, whatever the display shows. If it blinks, turn the radio off and start again.</p>',lamp:'right VFO-A light on, in red',
     pic:()=>`${hold(key('NOTCH','hold'),key('CONT','hold','APF'))}<div><p>and press</p>${key('POWER','pw tap')}</div>`,
     foot:'',cells:168}};
 const PARTS=['main','dsp','tft'];
@@ -172,7 +172,7 @@ function sheet(){const b=S.book;
   if(S.tab==='menus'){const r=pairs(b.menus).filter(([k,v])=>!S.only||v.trim()!==FACTORY[k-1]);return r.length?`<table><thead><tr><th>Menu</th><th>Value</th><th>Factory</th></tr></thead><tbody>${r.map(([k,v])=>`<tr><td class="w">${k} ${esc(MENUS[k-1])}</td><td>${esc(v)}</td><td>${esc(FACTORY[k-1])}</td></tr>`).join('')}</tbody></table>`:'<p>Every menu is at its factory value.</p>'}
   if(S.tab==='memories')return Object.keys(b.memories).length?`<table><thead><tr><th>Channel</th><th>MHz</th><th>Mode</th><th>Clarifier</th><th>Tone</th><th>Shift</th></tr></thead><tbody>${pairs(b.memories).map(([k,v])=>`<tr><td>${chan(+k)}</td><td>${mhz(v)}</td><td>${MODES[v[15]]}</td><td>${v[13]==='1'||v[14]==='1'?`${+v.slice(8,13)} Hz${v[13]==='1'?' RX':''}${v[14]==='1'?' TX':''}`:'Off'}</td><td>${['Off','On','Send only'][v[17]]||''}</td><td>${['None','+','−'][v[20]]||''}</td></tr>`).join('')}</tbody></table>`:'<p>No memories are stored.</p>';
   return`<table><thead><tr><th>Message</th><th>Text</th></tr></thead><tbody>${pairs(b.keyer).map(([k,v])=>`<tr><td>${k}</td><td class="w">${esc(v)||'Empty'}</td></tr>`).join('')}</tbody></table>`}
-const bars=(...b)=>`<div class="mid"><ul class="stages">${b.map(([k,t])=>`<li><span>${t}</span><div class="bar"><i data-bar="${k}"></i></div></li>`).join('')}</ul></div>`;
+const bars=(...b)=>`<div class="mid"><ul class="stages">${b.map(([k,t])=>`<li><span>${t}</span><div class="bar"><i data-bar="${k}"></i></div></li>`).join('')}</ul></div><p class="small" id="awake" role="status"></p>`;
 /* Fills the bars and works out the time left from how long the current one is taking. */
 function ticker(){let cur='',t0=0,seen=[];const alias={keyer:'memories'};return(k,i,n)=>{
   k=alias[k]||k;if(k!==cur){for(const s of seen)setBar(s,1);cur=k;t0=performance.now();if(!seen.includes(k))seen.push(k)}
@@ -232,26 +232,37 @@ async function connect(fresh){
   if(n){S.info=undefined;return go('radio',n)}
   S.plan=new Set(PARTS.filter(p=>S.files[p]&&S.info[p]&&S.files[p].version>S.info[p]));go('plan');
 }
-async function guard(fn){busy=true;trap();await awake.set(true);try{return await fn()}finally{busy=false;awake.check()}}
-/* Keeps the screen on for as long as an update is under way, and takes the lock back if the browser drops it. */
-const awake={want:false,lock:null,bad:false,
-  check(){return this.set(busy||(S.queue.length>0&&S.step!=='resume'&&!(now()==='check'&&S.sub==='end')))},
+async function guard(fn){busy=true;awake.back=false;trap();await awake.set(true);try{return await fn()}finally{busy=false;touched=Date.now();catcher?.destroy();catcher=null;awake.check()}}
+/* Keeps the screen on for as long as an update is under way, and takes the lock back if the browser drops it.
+   If nothing is running and nobody has touched the page for ten minutes, it lets the screen go off. */
+let touched=Date.now(),left=0,catcher=null;
+const awake={want:false,lock:null,bad:false,back:false,timer:0,
+  check(){return this.set(busy||(S.queue.length>0&&S.step!=='resume'&&!(now()==='check'&&S.sub==='end')&&Date.now()-touched<6e5))},
+  again(ms){clearTimeout(this.timer);this.timer=setTimeout(()=>this.want&&this.set(true),ms)},
   async set(on){
     this.want=on;
-    if(!on){const l=this.lock;this.lock=null;this.bad=false;try{await l?.release()}catch{}}
+    if(!on){clearTimeout(this.timer);const l=this.lock;this.lock=null;this.bad=this.back=false;try{await l?.release()}catch{}}
     else if(!this.lock&&!this.asking&&document.visibilityState==='visible'){
       this.asking=true;
-      try{const l=await navigator.wakeLock.request('screen');this.lock=l;this.bad=false;l.addEventListener('release',()=>{if(this.lock===l){this.lock=null;if(this.want)setTimeout(()=>this.want&&this.set(true),300)}})}
-      catch(e){if(!this.bad)log('The browser would not keep the screen on: '+e.name);this.bad=true;setTimeout(()=>this.want&&this.set(true),5000)}
+      try{const l=await navigator.wakeLock.request('screen');this.lock=l;this.bad=false;l.addEventListener('release',()=>{if(this.lock===l){this.lock=null;if(this.want)this.again(300)}})}
+      catch(e){if(!this.bad)log('The browser would not keep the screen on: '+e.name);this.bad=true;this.again(5000)}
       this.asking=false;if(!this.want)return this.set(false)}
     this.show()},
-  show(){const e=$('awake');if(!e||!this.want)return;const m=PHONE?'phone':'computer';
-    e.innerHTML=this.bad?`<b>This ${m} won’t let the app keep the screen on.</b> ${PHONE?'Battery saver is the usual cause. Turn it off, and this message will go away.':'Make sure it won’t go to sleep before the update finishes.'}`:PHONE&&this.lock?(busy?'The screen will stay on by itself.':'The screen will stay on by itself. Just don’t press the phone’s power button or switch to another app.'):''}};
-let left=0;
+  show(){const e=$('awake');if(!e)return;
+    const h=!this.want?'':this.back?'<b>Don’t press Back.</b> It was caught this time. The next press could close this page and cut the writing short. Tap here first if it might happen again.':
+      PHONE?(this.bad?'<b>This phone won’t let the app keep the screen on.</b> Turning off battery saver may help. Until this message goes away, tap the screen now and then so it doesn’t lock.':this.lock?'The screen will stay on by itself.':'')+' Don’t press the phone’s power button or switch to another app.':
+      this.bad?'<b>This computer won’t let the app keep it awake.</b> Make sure it won’t go to sleep before the update finishes.':'';
+    if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}}};
+setInterval(()=>awake.want&&!busy&&awake.check(),30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(left&&busy)log(`You were away from this page for ${Math.round((Date.now()-left)/1000)} seconds during an update`);left=0;if(awake.want)awake.set(true)}else left=Date.now()});
-/* A stray back swipe or back button during an update stays on this page. */
-function trap(){if(!history.state?.rf)try{history.pushState({rf:1},'')}catch{}}
-addEventListener('popstate',()=>{if(busy)trap()});
+/* A stray back swipe or back button during an update stays on this page. Chrome only lets a page do this once per tap,
+   so the app says so when it happens. On a phone, a close watcher catches the press before the page history does. */
+function trap(){
+  if(!history.state?.rf)try{history.pushState({rf:1},'')}catch{}
+  if(PHONE&&self.CloseWatcher&&!catcher)try{const w=catcher=new CloseWatcher();w.onclose=()=>{if(catcher===w){catcher=null;caught()}}}catch{}}
+function caught(){if(!busy)return;awake.back=true;awake.show();trap()}
+addEventListener('popstate',caught);
+addEventListener('pointerdown',()=>{touched=Date.now();if(busy){awake.back=false;trap();awake.show()}else if(!awake.want)awake.check()},true);
 
 /* ---------------------------------------------------------------- update steps */
 async function doBackup(){
@@ -339,7 +350,7 @@ Object.assign(tools,{
   hfirst(){S.want.word=S.hid.word&~0x7f|S.first.word&0x7f;go('hidden')},
   clock(b){const utc=b.dataset.k==='1';return hid(i=>setClock(i,utc),()=>go('hidden',{h:'The clock is set',b:`It now shows ${utc?'UTC':'local time'}. Turn on “Clock on the display” to see it.`},'said'),'Setting the clock')},
   restart1(b){S.ask=+b.dataset.k;return RESTARTS.find(x=>x[0]===S.ask)[3]?go('hidden','','sure'):tools.dorestart()},
-  dorestart(){const n=S.ask,t=RESTARTS.find(x=>x[0]===n);return hid(i=>restart(i,n),()=>{S.hid=null;go('hidden',{h:t[1],b:{5:'The radio should be restarting and showing its versions.',4:'The radio should be restarting into its display test. Turn it off with POWER when you are done.',6:'The radio should now be waiting for DSP firmware, with only the green MEM light on. Go back and write it, or turn the radio off to leave.',7:'The radio should now be waiting for TFT firmware, with only the red VFO-A light on. Go back and write it, or turn the radio off to leave.',1:'The radio should be restarting with factory settings.',2:'The radio should be restarting with factory settings and its original region.',0:'The radio should be restarting in alignment mode. Turn it off with POWER to leave.'}[n]},'said')},'Restarting the radio')},
+  dorestart(){const n=S.ask,t=RESTARTS.find(x=>x[0]===n);return hid(i=>restart(i,n),()=>{S.hid=null;go('hidden',{h:t[1],b:{5:'The radio should be restarting and showing its versions.',4:'The radio should be restarting into its display test. Turn it off with POWER when you are done.',6:'The radio should now be waiting for DSP firmware, with only the left MEM light on, in green. Go back and write it, or turn the radio off to leave.',7:'The radio should now be waiting for TFT firmware, with only the right VFO-A light on, in red. Go back and write it, or turn the radio off to leave.',1:'The radio should be restarting with factory settings.',2:'The radio should be restarting with factory settings and its original region.',0:'The radio should be restarting in alignment mode. Turn it off with POWER to leave.'}[n]},'said')},'Restarting the radio')},
   acheck(){const b=S.shelf.filter(b=>b.copy&&!!b.practice===S.practice);return b.length?tools.awith(b[0]):tools.afile()},
   afile(){$('pickbook').value='';$('pickbook').onpicked=async t=>{let b;try{b=await openBackup(t,S.practice);if(!b.copy)throw new Fault('This backup has no full copy of the settings memory, so it has no alignment in it.')}catch(e){return go('hidden',{h:'That file can’t be used',b:esc(e instanceof Fault?e.message:'This file could not be read.')},'trouble')}return tools.awith(b)};$('pickbook').click()},
   awith(b){S.abook=b;S.doing='';return hid(async i=>{if(i.main!=='01-14'&&!S.practice)throw new Fault('old');S.now='';go('hidden','','align');S.adiff=await compareAlign(i.cat,b,ticker())},()=>go('hidden','','align-diff'))},
@@ -352,7 +363,7 @@ function openHub(){if(busy||S.now)return;if(S.step!=='settings'&&S.step!=='hidde
 /* ---------------------------------------------------------------- buttons */
 const doing={...tools,write,
   agree(){memo_('agreed',new Date().toISOString());document.body.classList.remove('gate');log('The no-warranty notice was accepted');return begin()},
-  async enter(b){const p=now();if(!S.port&&!await getPort())return;b.textContent='Switching';const n=await guard(()=>radioDo(p==='dsp'?6:7));step(n?{h:n===MUTE?'The radio didn’t answer.':n.h+'.',b:'Use the keys below instead.'}:{h:'Done.',b:`The radio should now be in ${PART[p].name} update mode, with only the ${PART[p].lamp} on. If it is, press the button below to write.`})},
+  async enter(b){const p=now();if(!S.port&&!await getPort())return;b.textContent='Switching';const n=await guard(()=>radioDo(p==='dsp'?6:7));step(n?{h:n===MUTE?'The radio didn’t answer.':n.h+'.',b:'Use the keys below instead.'}:{h:'Done.',b:`The radio should now be in ${PART[p].name} update mode, with only the ${PART[p].lamp}. If it is, press the button below to write.`})},
   async autoreset(){if(!S.port&&!await getPort())return;S.now='Resetting the radio';step();const n=await guard(()=>radioDo(1));if(!n)await sleep(S.practice?500:8000);S.now='';if(n)return step({h:'The app couldn’t reset it',b:'Use the steps below instead.'});return didReset()},
   pick(){$('pick').value='';$('pick').click()},fake(){S.files=pretend();S.bad=[];go('file')},
   async saved(){S.files=await reopen(S.saved);S.bad=[];go('file')},

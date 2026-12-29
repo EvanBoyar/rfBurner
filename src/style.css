@@ -102,9 +102,8 @@ dialog .acts button{min-height:46px;padding:8px 20px;border-radius:6px;border:1.
 .steps li{counter-increment:n;display:grid;grid-template-columns:36px 1fr;gap:12px;font-size:19px;line-height:1.4}
 .steps li::before{content:counter(n);width:34px;height:34px;border-radius:50%;background:#fff;color:#1036a3;font:700 19px/34px var(--head);text-align:center}
 .how{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,5vw,72px);align-items:center}
-.how{grid-template-areas:"a k" "b k";grid-template-rows:auto 1fr;row-gap:22px}.how .steps{grid-area:a;align-self:end}.how .keys{grid-area:k}.how .look{grid-area:b;align-self:start}#awake:empty{display:none}
-.look{display:grid;gap:10px;max-width:560px}.look h3{margin:0;font:700 22px var(--head)}.look p{margin:0;font-size:17px;line-height:1.45}.lamps{width:100%;max-width:520px;height:auto}.glow{animation:glow 2.4s infinite alternate}
-@keyframes glow{to{opacity:.12}}
+.how{grid-template-areas:"a k" "b k";grid-template-rows:auto 1fr;row-gap:22px}.how .steps{grid-area:a;align-self:end}.how .keys{grid-area:k}.how .look{grid-area:b;align-self:start}#awake:empty{display:none}#phase+#awake{margin-top:14px}
+.look{display:grid;gap:10px;max-width:560px}.look h3{margin:0;font:700 22px var(--head)}.look p{margin:0;font-size:17px;line-height:1.45}.lamps{width:100%;max-width:520px;height:auto}
 .how .keys{justify-content:center;grid-template-columns:auto;gap:22px;justify-items:center}
 .how .keys p{font-size:20px;margin-bottom:12px;text-align:center}
 .key small{font:500 15px Barlow,Arial,sans-serif;color:#c3c9d3;display:block;text-align:center}.key span{text-align:center;line-height:1.05}
