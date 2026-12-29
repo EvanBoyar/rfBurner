@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Puts everything in src/ into one file, index.html. Needs only Python 3."""
+import base64, pathlib
+
+src = pathlib.Path(__file__).resolve().parent
+read = lambda name: (src / name).read_text(encoding="utf-8").rstrip()
+
+fonts = ""
+for family, stem, weights in (("Barlow", "barlow", (500, 600)),
+                              ("Barlow Semi Condensed", "barlow-semi-condensed", (600, 700))):
+    for weight in weights:
+        data = base64.b64encode((src / "fonts" / f"{stem}-latin-{weight}-normal.woff2").read_bytes()).decode()
+        fonts += (f"@font-face{{font-family:'{family}';font-weight:{weight};font-display:block;"
+                  f"src:url(data:font/woff2;base64,{data}) format('woff2')}}\n")
+
+page = read("page.html") + "\n"
+page = page.replace("/*STYLE*/", read("style.css").replace("/*FONTS*/", fonts) + "\n")
+for mark, name in (("/*CORE*/", "core.js"), ("/*USB*/", "usb.js"), ("/*PRACTICE*/", "practice.js"), ("/*UI*/", "ui.js")):
+    page = page.replace(mark, read(name))
+
+(src.parent / "index.html").write_text(page, encoding="utf-8")
+print(f"index.html: {len(page) // 1024} KB")

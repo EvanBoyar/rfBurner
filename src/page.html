@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rfBurner</title>
+<!-- rfBurner: updates the MAIN, DSP and TFT firmware of a Yaesu FTDX1200 over a serial cable, and backs up its settings.
+     Provided as is, with absolutely no warranty. One file, nothing to install: open it in Chrome. It works offline and sends nothing anywhere.
+     Contains no Yaesu firmware. The Barlow typeface is embedded under the SIL Open Font License 1.1. -->
+<style>
+/*STYLE*/</style></head><body>
+
+<nav class="rail" aria-label="Progress">
+  <h1>rfBurner<span>For the Yaesu FTDX1200</span></h1>
+  <ol class="path" id="path"></ol>
+  <div class="tools">
+    <button id="btn-settings">Settings backup</button>
+    <button id="btn-hidden" hidden>Hidden settings</button>
+    <button id="btn-keys">Power-on key combinations</button>
+    <button id="btn-practice">Practice without a radio</button>
+    <button id="btn-help">Help</button>
+    <button id="btn-log">Activity log</button>
+    <label class="toggle"><input type="checkbox" role="switch" id="show-hidden">Show hidden settings</label>
+  </div>
+</nav>
+<main class="stage" id="stage">
+  <div class="practice" id="practice" hidden><span>Practice mode. No radio is being touched.</span>
+    <label><input type="checkbox" id="fail"> Make the update fail halfway</label><button id="btn-leave">Leave practice</button></div>
+  <section class="view" id="view"></section>
+</main>
+<p class="sr" id="say" aria-live="polite"></p>
+<input type="file" id="pick" accept=".zip,.dat,.sfl,.SFL,.bin" hidden><input type="file" id="pickbook" accept=".json" hidden>
+
+<dialog id="dlg-log" aria-labelledby="log-h"><div><h2 id="log-h" tabindex="-1" autofocus>Activity log</h2><pre id="log"></pre>
+  <div class="acts"><button id="log-copy">Copy</button><button id="log-save">Save as a file</button><button data-close>Close</button></div></div></dialog>
+
+<dialog id="dlg-keys" aria-labelledby="keys-h"><div><h2 id="keys-h" tabindex="-1" autofocus>Power-on key combinations</h2>
+  <p>Turn the radio off first. Hold the keys, then press POWER.</p>
+  <table><thead><tr><th>Hold</th><th>What it does</th></tr></thead><tbody>
+  <tr><td><kbd>GEN</kbd> <kbd>50</kbd> <kbd>ENT</kbd></td><td>Shows all firmware versions on the display.</td></tr>
+  <tr><td><kbd>A ▶ M</kbd></td><td>Clears the memories. Menus are kept.</td></tr>
+  <tr><td><kbd>MENU</kbd></td><td>Sets every menu back to factory. Memories are kept.</td></tr>
+  <tr><td><kbd>FAST</kbd> <kbd>LOCK</kbd></td><td>Full reset. Clears menus and memories. The factory alignment is kept.</td></tr>
+  <tr><td><kbd>MOX</kbd> <kbd>BK-IN</kbd></td><td>DSP update mode.</td></tr>
+  <tr><td><kbd>NOTCH</kbd> <kbd>CONT/APF</kbd></td><td>TFT update mode.</td></tr>
+  <tr><td><kbd>▲ UP</kbd> <kbd>▼ DOWN</kbd></td><td>MAIN update mode. Hold them while you switch on the power supply. Don't press POWER.</td></tr>
+  <tr data-hidden hidden><td><kbd>1.8</kbd> <kbd>3.5</kbd> <kbd>7</kbd></td><td>Hidden. Alignment mode. Changes made there alter the factory alignment.</td></tr>
+  <tr data-hidden hidden><td><kbd>QMB STO</kbd></td><td>Hidden. Lights every lamp on the panel.</td></tr>
+  <tr data-hidden hidden><td><kbd>QMB STO</kbd> <kbd>NAR</kbd></td><td>Hidden. Full reset that also reloads the region and power version the radio was built with.</td></tr>
+  <tr data-hidden hidden><td><kbd>BK-IN</kbd></td><td>Hidden. Turns the later keyer squeeze on or off.</td></tr></tbody></table>
+  <p>To leave an update mode, turn the radio off with POWER. For MAIN, switch the power supply off.</p>
+  <div class="acts"><button data-close>Close</button></div></div></dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-h"><div><h2 id="help-h" tabindex="-1" autofocus>Help</h2>
+  <h3>Which cable</h3>
+  <p>A USB-C to RS-232 adapter with an FTDI chip and a male DB-9 plug, joined to a straight-through DB-9 cable that is female at both ends. It goes in the radio's CAT jack. A null modem cable won't work. With a Yaesu SCU-17, choose its Enhanced port.</p>
+  <h3>The adapter isn't in the list</h3>
+  <p>Unplug it and plug it back in, then press Connect again. On a Mac, allow the accessory if macOS asks.</p>
+  <h3>Ubuntu won't open the adapter</h3>
+  <p>Run this once, then log out and back in: <code>sudo usermod -aG dialout $USER</code></p>
+  <p>Chrome from google.com works. Snap versions of browsers may not be able to reach USB adapters.</p>
+  <h3>Using an Android phone</h3>
+  <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. Keep this page on screen until an update finishes.</p>
+  <h3>The radio won't turn on, or its display is blank</h3>
+  <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP or TFT without the radio answering first.</p>
+  <h3>Faster backups</h3>
+  <p>Set menu 039 CAT RATE to 38400 and turn the radio off and on. A full backup then takes a minute or two.</p>
+  <h3>What a backup holds</h3>
+  <p>All 196 menus, the memories, and the five keyer messages. On MAIN 01-14 it also holds a byte-for-byte copy of the settings memory, including the factory alignment. The alignment is never written back unless you ask for that under Hidden settings.</p>
+  <h3>What the app can't do</h3>
+  <p>Copy firmware out of the radio, or update the optional FFT-1 unit. Keep Yaesu's original download.</p>
+  <div class="acts"><button data-close>Close</button></div></div></dialog>
+
+<script>
+'use strict';
+{
+/*CORE*/
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PHONE=/Android/.test(navigator.userAgent), LINUX=!PHONE&&/Linux/.test(navigator.userAgent), CAN='serial' in navigator||(PHONE&&'usb' in navigator);
+const OATH='I understand that I might brick my radio!';
+const YAESU='https://www.yaesu.com/product-detail.aspx?Model=FT+DX+1200&CatName=Legacy';
+/*USB*/
+/*PRACTICE*/
+/*UI*/
+}
+</script></body></html>
