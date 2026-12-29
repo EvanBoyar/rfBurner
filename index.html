@@ -12,7 +12,7 @@
 
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111214);--ink:light-dark(#121417,#f1f2f3);--dim:light-dark(#575d66,#a7adb5);--rule:light-dark(#d5d9de,#363a40);--soft:light-dark(#eef0f3,#1d1f23);--field:light-dark(#1747c9,#16307f);--deep:light-dark(#0f36a4,#0f2464);--mid:light-dark(#4a72ea,#3154bd);--pale:#c6d3ff;--node:light-dark(#1747c9,#7f9dff);--red:#f0391b;--head:"Barlow Semi Condensed",Barlow,"Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 body{margin:0;display:grid;grid-template-columns:300px minmax(0,1fr);background:var(--bg);color:var(--ink);font:500 17px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif}
 h1,h2,p,ol,ul{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:3px}
@@ -113,6 +113,9 @@ dialog .acts button{min-height:46px;padding:8px 20px;border-radius:6px;border:1.
 .steps li{counter-increment:n;display:grid;grid-template-columns:36px 1fr;gap:12px;font-size:19px;line-height:1.4}
 .steps li::before{content:counter(n);width:34px;height:34px;border-radius:50%;background:#fff;color:#1036a3;font:700 19px/34px var(--head);text-align:center}
 .how{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,5vw,72px);align-items:center}
+.how{grid-template-areas:"a k" "b k";grid-template-rows:auto 1fr;row-gap:22px}.how .steps{grid-area:a;align-self:end}.how .keys{grid-area:k}.how .look{grid-area:b;align-self:start}#awake:empty{display:none}
+.look{display:grid;gap:10px;max-width:560px}.look h3{margin:0;font:700 22px var(--head)}.look p{margin:0;font-size:17px;line-height:1.45}.lamps{width:100%;max-width:520px;height:auto}.glow{animation:glow 2.4s infinite alternate}
+@keyframes glow{to{opacity:.12}}
 .how .keys{justify-content:center;grid-template-columns:auto;gap:22px;justify-items:center}
 .how .keys p{font-size:20px;margin-bottom:12px;text-align:center}
 .key small{font:500 15px Barlow,Arial,sans-serif;color:#c3c9d3;display:block;text-align:center}.key span{text-align:center;line-height:1.05}
@@ -157,7 +160,7 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
  .hid{padding:18px 16px 16px}.hid .cols,.hid .act{grid-template-columns:minmax(0,1fr)}.hid .act{gap:6px}
  .rail{height:auto;overflow:visible}
  .part{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr)}.part>div:first-of-type{grid-column:2/-1}.part .s{grid-column:2/-1}.part .v:nth-child(3){grid-column:2}
- .how,.two{grid-template-columns:minmax(0,1fr)}.found{grid-template-columns:minmax(0,1fr);max-width:240px}
+ .how,.two{grid-template-columns:minmax(0,1fr)}.how{grid-template-areas:"a" "k" "b";grid-template-rows:auto}.found{grid-template-columns:minmax(0,1fr);max-width:240px}
  .sheet{max-height:60vh}.tabs label{margin-left:0}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse{display:none}.hold,.tap{box-shadow:0 9px 0 #0a0c10,inset 0 0 0 3px #fff}.switch i{background:linear-gradient(#f0391b 0 50%,#0a0c10 50%)}}
@@ -194,9 +197,9 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
   <tr><td><kbd>A ▶ M</kbd></td><td>Clears the memories. Menus are kept.</td></tr>
   <tr><td><kbd>MENU</kbd></td><td>Sets every menu back to factory. Memories are kept.</td></tr>
   <tr><td><kbd>FAST</kbd> <kbd>LOCK</kbd></td><td>Full reset. Clears menus and memories. The factory alignment is kept.</td></tr>
-  <tr><td><kbd>MOX</kbd> <kbd>BK-IN</kbd></td><td>DSP update mode.</td></tr>
-  <tr><td><kbd>NOTCH</kbd> <kbd>CONT/APF</kbd></td><td>TFT update mode.</td></tr>
-  <tr><td><kbd>▲ UP</kbd> <kbd>▼ DOWN</kbd></td><td>MAIN update mode. Hold them while you switch on the power supply. Don't press POWER.</td></tr>
+  <tr><td><kbd>MOX</kbd> <kbd>BK-IN</kbd></td><td>DSP update mode. Only the green MEM light is on.</td></tr>
+  <tr><td><kbd>NOTCH</kbd> <kbd>CONT/APF</kbd></td><td>TFT update mode. Only the red VFO-A light is on.</td></tr>
+  <tr><td><kbd>▲ UP</kbd> <kbd>▼ DOWN</kbd></td><td>MAIN update mode. Hold them while you switch on the power supply. Don't press POWER. The display stays blank.</td></tr>
   <tr data-hidden hidden><td><kbd>1.8</kbd> <kbd>3.5</kbd> <kbd>7</kbd></td><td>Hidden. Alignment mode. Changes made there alter the factory alignment.</td></tr>
   <tr data-hidden hidden><td><kbd>QMB STO</kbd></td><td>Hidden. Lights every lamp on the panel.</td></tr>
   <tr data-hidden hidden><td><kbd>QMB STO</kbd> <kbd>NAR</kbd></td><td>Hidden. Full reset that also reloads the region and power version the radio was built with.</td></tr>
@@ -213,7 +216,7 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
   <p>Run this once, then log out and back in: <code>sudo usermod -aG dialout $USER</code></p>
   <p>Chrome from google.com works. Snap versions of browsers may not be able to reach USB adapters.</p>
   <h3>Using an Android phone</h3>
-  <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. Keep this page on screen until an update finishes.</p>
+  <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. The app keeps the screen on during an update. Don't press the phone's power button or switch to another app until it finishes.</p>
   <h3>The radio won't turn on, or its display is blank</h3>
   <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP or TFT without the radio answering first.</p>
   <h3>Faster backups</h3>
@@ -793,19 +796,24 @@ ${cls.includes('good')?'<path d="M738 91l14 15 27-31" stroke="#1036a3" stroke-wi
 const key=(t,cls,sub='')=>`<div class="key ${cls}${t.length>5?' long':''}"><span>${t}${sub?`<small>${sub}</small>`:''}</span></div>`;
 const hold=(a,b)=>`<div><p>Hold both of these</p><div class="pair">${a}${b}</div></div>`;
 
+/* The row of lights above the main dial, with one of them on. */
+const lights=(on,color,say)=>`<svg class="lamps" viewBox="0 0 600 92" role="img" aria-label="${say}"><rect width="600" height="92" rx="10" fill="#07090c"/>${['MEM','VFO-A','VFO-B'].map((t,i)=>`<text x="${84+i*128}" y="38" text-anchor="middle" fill="#dfe4ec" font-family="Barlow Semi Condensed,Arial" font-weight="600" font-size="21">${t}</text>${[0,1].map(k=>{const lit=on===i*2+k;return`${lit?`<rect class="glow" x="${26+i*128+k*62}" y="50" width="54" height="24" rx="8" fill="${color}" opacity=".35"/>`:''}<rect x="${32+i*128+k*62}" y="57" width="42" height="10" rx="2" fill="${lit?color:'#2b3038'}"/>`}).join('')}`).join('')}${['VFO-A','VFO-B'].map((t,i)=>`<rect x="${418+i*88}" y="20" width="80" height="54" rx="6" fill="none" stroke="#3a4049" stroke-width="2"/><text x="${458+i*88}" y="40" text-anchor="middle" fill="#6d7580" font-family="Barlow Semi Condensed,Arial" font-weight="600" font-size="15">${t}</text><text x="${458+i*88}" y="62" text-anchor="middle" fill="#3f4650" font-family="Barlow Semi Condensed,Arial" font-weight="600" font-size="14">FAST LOCK</text>`).join('')}</svg>`;
+
 /* ================================================================ app */
 const PART={
   main:{name:'MAIN',what:'Runs the radio',size:'About 3 minutes, plus a reset',
     steps:['Turn the radio off, then switch off its power supply.','Hold the ▲ UP and ▼ DOWN keys on the front panel.','Keep holding them and switch the power supply on. Then let go.'],
-    after:'The display stays dark. That is normal. Don’t press POWER.',
+    look:'<p>The display stays blank, as if the radio were off. There is no light to look for, so the app checks for you. If the radio isn’t in this mode, nothing is written. Don’t press POWER.</p>',lamp:'',
     pic:()=>`${hold(key('▲','hold','UP'),key('▼','hold','DOWN'))}<div><p>and switch the supply on</p><div class="switch" style="margin:auto"><i></i></div></div>`,
     foot:'The processor’s built-in loader. Updates can’t change it.',cells:168},
   dsp:{name:'DSP',what:'Processes the audio',size:'About 1 minute',
-    steps:['Turn the radio off with its POWER key. Leave the power supply on.','Hold MOX and BK-IN.','Keep holding them and press POWER.'],after:'',
+    steps:['Turn the radio off with its POWER key. Leave the power supply on.','Hold MOX and BK-IN.','Keep holding them and press POWER.'],
+    look:lights(0,'#3ddc3a','Only the left MEM light is on, in green')+'<p>In the row above the main dial, only the <b>green MEM light</b> is on. Go by that light, whatever the display shows. If it blinks, turn the radio off and start again.</p>',lamp:'green MEM light',
     pic:()=>`${hold(key('MOX','hold'),key('BK-IN','hold'))}<div><p>and press</p>${key('POWER','pw tap')}</div>`,
     foot:'The DSP’s startup area. Updates don’t touch it.',cells:147},
   tft:{name:'TFT',what:'Draws the display',size:'About 5 to 8 minutes',
-    steps:['Turn the radio off with its POWER key. Leave the power supply on.','Hold NOTCH and CONT/APF.','Keep holding them and press POWER.'],after:'',
+    steps:['Turn the radio off with its POWER key. Leave the power supply on.','Hold NOTCH and CONT/APF.','Keep holding them and press POWER.'],
+    look:lights(3,'#ff3b30','Only the right VFO-A light is on, in red')+'<p>In the row above the main dial, only the <b>red VFO-A light</b> is on. Go by that light, whatever the display shows. If it blinks, turn the radio off and start again.</p>',lamp:'red VFO-A light',
     pic:()=>`${hold(key('NOTCH','hold'),key('CONT','hold','APF'))}<div><p>and press</p>${key('POWER','pw tap')}</div>`,
     foot:'',cells:168}};
 const PARTS=['main','dsp','tft'];
@@ -840,6 +848,7 @@ function draw(html,bad){
   const f=view.querySelector('.go:not(:disabled)')||h;if(f===h&&h)h.tabIndex=-1;f?.focus({preventScroll:true,focusVisible:false});
   document.title=(h?.textContent||'')+' · rfBurner';
   $('btn-hidden').hidden=!shown;for(const e of document.querySelectorAll('[data-hidden]'))e.hidden=!shown;
+  awake.check();awake.show();
   $('btn-practice').hidden=S.practice||S.queue.length>0;for(const b of['btn-practice','btn-leave','btn-settings','btn-hidden'])$(b).disabled=busy;
 }
 const head=(h,lead)=>`<div><h2>${h}</h2>${lead?`<p class="lead">${lead}</p>`:''}</div>`;
@@ -879,15 +888,15 @@ const screens={
     if(S.sub==='end')return draw(head('Your settings are saved',`The app read ${counts(S.backup)}${S.backup.copy?', and made a full copy of the settings memory':''}. The file is in your downloads folder, and a copy stays in this browser.`)+`<div class="mid"><div class="msg"><b>${esc(fileName(S.backup))}</b><br>Keep this file. It can put your settings back at any time.</div></div>`+acts(btn('next','Continue'),btn('savebook','Save the file again','alt')));
     draw(head(S.note?.h||'Your settings can’t be read')+notice(S.note?.b||'The radio isn’t answering, so the app can’t save its menus and memories. Updating MAIN sets them back to factory values.')+acts(S.info&&btn('runbackup','Try again'),btn('openbackup','Use a backup I have',S.info?'alt':'go'),btn('nobackup','Continue without a backup','alt')))},
   how(){const p=now(),P=PART[p],f=S.files[p],n=S.note;
-    draw(head(n==='silent'?'The radio is not in update mode':`Put the radio in ${P.name} update mode`,n==='silent'?'It didn’t answer, so nothing was written. Switch it off completely and try the keys again.':n?.h?'':S.good||'')+(n?.h?`<div class="msg" role="alert"><b>${esc(n.h)}</b> ${n.b}</div>`:'')+
-      `<div class="mid"><div class="how"><div><ol class="steps">${P.steps.map(s=>`<li><span>${s}</span></li>`).join('')}</ol>${P.after?`<p class="small" style="margin-top:20px">${P.after}</p>`:''}</div><div class="keys">${P.pic()}</div></div></div>
-      <div style="display:grid;gap:18px"><p class="small">${P.name} ${esc(f.version)} will be written. ${P.size.replace(', plus a reset','')}. Keep the power supply on and this window open.${p==='main'?' Unplug every cable from the radio except power and CAT.':''}${PHONE?' Stay on this page and don’t let the phone lock.':''}</p>${acts(btn('write',`Write ${P.name}`),S.qi===0&&btn('toplan','Back','alt'),p!=='main'&&shown&&S.info?.main==='01-14'&&btn('enter','Switch it for me','alt'),p!=='main'&&S.qi>0&&btn('skippart',`Skip ${P.name}`,'alt'))}</div>`)},
+    draw(head(n==='silent'?'The radio is not in update mode':`Put the radio in ${P.name} update mode`,n==='silent'?'It didn’t answer, so nothing was written. Switch it off completely, try the keys again, and check it looks like this before you press the button.':n?.h?'':S.good||'')+(n?.h?`<div class="msg" role="alert"><b>${esc(n.h)}</b> ${n.b}</div>`:'')+
+      `<div class="mid"><div class="how"><ol class="steps">${P.steps.map(s=>`<li><span>${s}</span></li>`).join('')}</ol><div class="keys">${P.pic()}</div><div class="look"><h3>How to tell it worked</h3>${P.look}</div></div></div>
+      <div style="display:grid;gap:18px"><p class="small">${P.name} ${esc(f.version)} will be written. ${P.size.replace(', plus a reset','')}. Keep the power supply on and this window open.${p==='main'?' Unplug every cable from the radio except power and CAT.':''}</p><p class="small" id="awake" role="status"></p>${acts(btn('write',`Write ${P.name}`),S.qi===0&&btn('toplan','Back','alt'),p!=='main'&&shown&&S.info?.main==='01-14'&&btn('enter','Switch it for me','alt'),p!=='main'&&S.qi>0&&btn('skippart',`Skip ${P.name}`,'alt'))}</div>`)},
   write(){const P=PART[now()];draw(`<div class="top2"><div class="pct" id="pct">0%</div><div><h2 class="sr">Writing ${P.name}</h2><p id="left" style="font-weight:600">Waiting for the radio</p><p id="warn">${now()==='main'?"Don't switch the power supply off.":"Don't turn the radio off."}</p></div></div>
-      <div class="mid" style="align-items:stretch"><div class="prog"><div class="grid" id="grid" aria-hidden="true">${'<i></i>'.repeat(P.cells)}</div>${P.foot?`<div class="lock"><span>${P.foot}</span></div>`:'<span></span>'}</div></div><p class="small" id="phase"></p>`)},
+      <div class="mid" style="align-items:stretch"><div class="prog"><div class="grid" id="grid" aria-hidden="true">${'<i></i>'.repeat(P.cells)}</div>${P.foot?`<div class="lock"><span>${P.foot}</span></div>`:'<span></span>'}</div></div><div><p class="small" id="phase"></p><p class="small" id="awake" role="status"></p></div>`)},
   reset(){
     if(S.now)return draw(head(esc(S.now),'This takes a few seconds.')+`<div class="mid testing">${wire('')}</div>`);
     draw(head(S.note?.h||'MAIN is written. Now reset the radio',S.note?'':'The processor checked every byte. Yaesu requires a full reset before the new MAIN firmware is used.')+(S.note?`<div class="msg" role="alert">${S.note.b}</div>`:'')+
-      `<div class="mid"><div class="how"><div><ol class="steps"><li><span>Switch the power supply off. Wait a few seconds, then switch it on.</span></li><li><span>Hold FAST and LOCK.</span></li><li><span>Keep holding them and press POWER.</span></li><li><span>Wait for the normal screen.</span></li></ol><p class="small" style="margin-top:20px">If you have a µ-Tuning Kit, unplug it before the reset.${S.queue.indexOf('tft')>S.qi?' If the display looks wrong afterwards, carry on. The TFT update comes later.':''}</p></div><div class="keys">${hold(key('FAST','hold'),key('LOCK','hold'))}<div><p>and press</p>${key('POWER','pw tap')}</div></div></div></div>`+acts(btn('didreset','The radio is on'),shown&&btn('autoreset','Reset it for me','alt'),S.note?.go&&btn('forcereset','Carry on anyway','alt')))},
+      `<div class="mid"><div class="how"><ol class="steps"><li><span>Switch the power supply off. Wait a few seconds, then switch it on.</span></li><li><span>Hold FAST and LOCK.</span></li><li><span>Keep holding them and press POWER.</span></li><li><span>Wait for the normal screen.</span></li></ol><div class="keys">${hold(key('FAST','hold'),key('LOCK','hold'))}<div><p>and press</p>${key('POWER','pw tap')}</div></div><div class="look"><h3>How to tell it worked</h3><p>The radio starts on 7.000.000 MHz, LSB.${S.queue.indexOf('tft')>S.qi?' If the display looks wrong, carry on. The TFT update comes later.':''}</p><p class="small">If you have a µ-Tuning Kit, unplug it before the reset.</p></div></div></div>`+acts(btn('didreset','The radio is on'),shown&&btn('autoreset','Reset it for me','alt'),S.note?.go&&btn('forcereset','Carry on anyway','alt')))},
   restore(){
     if(S.sub==='work')return draw(head('Putting your settings back','Leave the radio on.')+bars(['compare','Comparing'],...(S.exact==='yes'?[['exact','Exact copy']]:[]),['menus','Menus'],['memories','Memories and keyer'])+'<p class="small" id="left"></p>');
     if(S.sub==='end')return draw(head(S.result.left.length?'Most of your settings are back':'Your settings are back',S.result.left.length?'The radio didn’t keep these. Set them by hand:':`${plural(S.result.did,'setting')} put back, and each one checked on the radio.`)+`<div class="mid">${S.result.left.length?leftovers():chip('Settings','Restored')}</div>`+acts(btn('next','Continue')));
@@ -1008,7 +1017,26 @@ async function connect(fresh){
   if(n){S.info=undefined;return go('radio',n)}
   S.plan=new Set(PARTS.filter(p=>S.files[p]&&S.info[p]&&S.files[p].version>S.info[p]));go('plan');
 }
-async function guard(fn){busy=true;let lock;try{lock=await navigator.wakeLock?.request('screen')}catch{}try{return await fn()}finally{busy=false;lock?.release?.().catch?.(()=>{})}}
+async function guard(fn){busy=true;trap();await awake.set(true);try{return await fn()}finally{busy=false;awake.check()}}
+/* Keeps the screen on for as long as an update is under way, and takes the lock back if the browser drops it. */
+const awake={want:false,lock:null,bad:false,
+  check(){return this.set(busy||(S.queue.length>0&&S.step!=='resume'&&!(now()==='check'&&S.sub==='end')))},
+  async set(on){
+    this.want=on;
+    if(!on){const l=this.lock;this.lock=null;this.bad=false;try{await l?.release()}catch{}}
+    else if(!this.lock&&!this.asking&&document.visibilityState==='visible'){
+      this.asking=true;
+      try{const l=await navigator.wakeLock.request('screen');this.lock=l;this.bad=false;l.addEventListener('release',()=>{if(this.lock===l){this.lock=null;if(this.want)setTimeout(()=>this.want&&this.set(true),300)}})}
+      catch(e){if(!this.bad)log('The browser would not keep the screen on: '+e.name);this.bad=true;setTimeout(()=>this.want&&this.set(true),5000)}
+      this.asking=false;if(!this.want)return this.set(false)}
+    this.show()},
+  show(){const e=$('awake');if(!e||!this.want)return;const m=PHONE?'phone':'computer';
+    e.innerHTML=this.bad?`<b>This ${m} won’t let the app keep the screen on.</b> ${PHONE?'Battery saver is the usual cause. Turn it off, and this message will go away.':'Make sure it won’t go to sleep before the update finishes.'}`:PHONE&&this.lock?(busy?'The screen will stay on by itself.':'The screen will stay on by itself. Just don’t press the phone’s power button or switch to another app.'):''}};
+let left=0;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(left&&busy)log(`You were away from this page for ${Math.round((Date.now()-left)/1000)} seconds during an update`);left=0;if(awake.want)awake.set(true)}else left=Date.now()});
+/* A stray back swipe or back button during an update stays on this page. */
+function trap(){if(!history.state?.rf)try{history.pushState({rf:1},'')}catch{}}
+addEventListener('popstate',()=>{if(busy)trap()});
 
 /* ---------------------------------------------------------------- update steps */
 async function doBackup(){
@@ -1096,7 +1124,7 @@ Object.assign(tools,{
   hfirst(){S.want.word=S.hid.word&~0x7f|S.first.word&0x7f;go('hidden')},
   clock(b){const utc=b.dataset.k==='1';return hid(i=>setClock(i,utc),()=>go('hidden',{h:'The clock is set',b:`It now shows ${utc?'UTC':'local time'}. Turn on “Clock on the display” to see it.`},'said'),'Setting the clock')},
   restart1(b){S.ask=+b.dataset.k;return RESTARTS.find(x=>x[0]===S.ask)[3]?go('hidden','','sure'):tools.dorestart()},
-  dorestart(){const n=S.ask,t=RESTARTS.find(x=>x[0]===n);return hid(i=>restart(i,n),()=>{S.hid=null;go('hidden',{h:t[1],b:{5:'The radio should be restarting and showing its versions.',4:'The radio should be restarting into its display test. Turn it off with POWER when you are done.',6:'The radio should now be waiting for DSP firmware. Go back and write it, or turn the radio off to leave.',7:'The radio should now be waiting for TFT firmware. Go back and write it, or turn the radio off to leave.',1:'The radio should be restarting with factory settings.',2:'The radio should be restarting with factory settings and its original region.',0:'The radio should be restarting in alignment mode. Turn it off with POWER to leave.'}[n]},'said')},'Restarting the radio')},
+  dorestart(){const n=S.ask,t=RESTARTS.find(x=>x[0]===n);return hid(i=>restart(i,n),()=>{S.hid=null;go('hidden',{h:t[1],b:{5:'The radio should be restarting and showing its versions.',4:'The radio should be restarting into its display test. Turn it off with POWER when you are done.',6:'The radio should now be waiting for DSP firmware, with only the green MEM light on. Go back and write it, or turn the radio off to leave.',7:'The radio should now be waiting for TFT firmware, with only the red VFO-A light on. Go back and write it, or turn the radio off to leave.',1:'The radio should be restarting with factory settings.',2:'The radio should be restarting with factory settings and its original region.',0:'The radio should be restarting in alignment mode. Turn it off with POWER to leave.'}[n]},'said')},'Restarting the radio')},
   acheck(){const b=S.shelf.filter(b=>b.copy&&!!b.practice===S.practice);return b.length?tools.awith(b[0]):tools.afile()},
   afile(){$('pickbook').value='';$('pickbook').onpicked=async t=>{let b;try{b=await openBackup(t,S.practice);if(!b.copy)throw new Fault('This backup has no full copy of the settings memory, so it has no alignment in it.')}catch(e){return go('hidden',{h:'That file can’t be used',b:esc(e instanceof Fault?e.message:'This file could not be read.')},'trouble')}return tools.awith(b)};$('pickbook').click()},
   awith(b){S.abook=b;S.doing='';return hid(async i=>{if(i.main!=='01-14'&&!S.practice)throw new Fault('old');S.now='';go('hidden','','align');S.adiff=await compareAlign(i.cat,b,ticker())},()=>go('hidden','','align-diff'))},
@@ -1109,7 +1137,7 @@ function openHub(){if(busy||S.now)return;if(S.step!=='settings'&&S.step!=='hidde
 /* ---------------------------------------------------------------- buttons */
 const doing={...tools,write,
   agree(){memo_('agreed',new Date().toISOString());document.body.classList.remove('gate');log('The no-warranty notice was accepted');return begin()},
-  async enter(b){const p=now();if(!S.port&&!await getPort())return;b.textContent='Switching';const n=await guard(()=>radioDo(p==='dsp'?6:7));step(n?{h:n===MUTE?'The radio didn’t answer.':n.h+'.',b:'Use the keys below instead.'}:{h:'Done.',b:`The radio should now be in ${PART[p].name} update mode. Press the button below to write.`})},
+  async enter(b){const p=now();if(!S.port&&!await getPort())return;b.textContent='Switching';const n=await guard(()=>radioDo(p==='dsp'?6:7));step(n?{h:n===MUTE?'The radio didn’t answer.':n.h+'.',b:'Use the keys below instead.'}:{h:'Done.',b:`The radio should now be in ${PART[p].name} update mode, with only the ${PART[p].lamp} on. If it is, press the button below to write.`})},
   async autoreset(){if(!S.port&&!await getPort())return;S.now='Resetting the radio';step();const n=await guard(()=>radioDo(1));if(!n)await sleep(S.practice?500:8000);S.now='';if(n)return step({h:'The app couldn’t reset it',b:'Use the steps below instead.'});return didReset()},
   pick(){$('pick').value='';$('pick').click()},fake(){S.files=pretend();S.bad=[];go('file')},
   async saved(){S.files=await reopen(S.saved);S.bad=[];go('file')},

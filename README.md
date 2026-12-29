@@ -2,6 +2,8 @@
 
 rfBurner updates the firmware of a Yaesu FTDX1200 from a web page. It runs in Chrome on a Mac, Linux or Windows computer, or on an Android phone, and there is nothing to install.
 
+**Open it: https://evanboyar.github.io/rfBurner/**
+
 > **This can destroy your radio.** rfBurner is provided as is, with absolutely no warranty of any kind. Using it could permanently damage your radio. Depending on your jurisdiction, it could also remove your ability to file a warranty claim.
 
 rfBurner has not been tried on a real radio yet. It has only been run against simulated ones. It is not made or endorsed by Yaesu.
@@ -22,11 +24,25 @@ rfBurner has not been tried on a real radio yet. It has only been run against si
 
 ## Using it
 
-On a computer, download `index.html` and open it in Chrome.
+Open https://evanboyar.github.io/rfBurner/ in Chrome, on a computer or an Android phone. The page makes no network requests of its own, and nothing you load into it leaves your device.
 
-On an Android phone, the page has to come from an `https://` address, because Chrome on Android won't reach USB adapters from a downloaded file. GitHub Pages works for this. The app talks to FTDI and Silicon Labs adapters directly over WebUSB there. Keep the page on screen until an update finishes.
+To use it offline on a computer, download `index.html` and open that in Chrome. A downloaded copy won't work on Android, because Chrome there only reaches USB adapters from an `https://` address. On a phone, the app talks to FTDI and Silicon Labs adapters directly over WebUSB.
+
+During an update the app keeps the screen on, ignores pull-to-refresh, and catches a stray back swipe. It tells you if the phone refuses to keep the screen on, which battery saver can cause. It can't stop the phone's power button or a switch to another app, so leave those alone until the update finishes.
 
 On Ubuntu, if the adapter won't open, run `sudo usermod -aG dialout $USER`, then log out and back in.
+
+## What the radio shows in update mode
+
+The app shows the keys to hold for each part, and what to look for afterwards.
+
+| Part | What you see |
+| --- | --- |
+| MAIN | A blank display and no lights. The app checks the radio is in this mode before it writes anything. |
+| DSP | Only the left MEM light, in green, in the row above the main dial. |
+| TFT | Only the right VFO-A light, in red, in the same row. |
+
+If the DSP or TFT light blinks, the radio had a problem with the serial line. Turn it off and start again.
 
 ## Hidden settings
 

@@ -38,9 +38,9 @@
   <tr><td><kbd>A ▶ M</kbd></td><td>Clears the memories. Menus are kept.</td></tr>
   <tr><td><kbd>MENU</kbd></td><td>Sets every menu back to factory. Memories are kept.</td></tr>
   <tr><td><kbd>FAST</kbd> <kbd>LOCK</kbd></td><td>Full reset. Clears menus and memories. The factory alignment is kept.</td></tr>
-  <tr><td><kbd>MOX</kbd> <kbd>BK-IN</kbd></td><td>DSP update mode.</td></tr>
-  <tr><td><kbd>NOTCH</kbd> <kbd>CONT/APF</kbd></td><td>TFT update mode.</td></tr>
-  <tr><td><kbd>▲ UP</kbd> <kbd>▼ DOWN</kbd></td><td>MAIN update mode. Hold them while you switch on the power supply. Don't press POWER.</td></tr>
+  <tr><td><kbd>MOX</kbd> <kbd>BK-IN</kbd></td><td>DSP update mode. Only the green MEM light is on.</td></tr>
+  <tr><td><kbd>NOTCH</kbd> <kbd>CONT/APF</kbd></td><td>TFT update mode. Only the red VFO-A light is on.</td></tr>
+  <tr><td><kbd>▲ UP</kbd> <kbd>▼ DOWN</kbd></td><td>MAIN update mode. Hold them while you switch on the power supply. Don't press POWER. The display stays blank.</td></tr>
   <tr data-hidden hidden><td><kbd>1.8</kbd> <kbd>3.5</kbd> <kbd>7</kbd></td><td>Hidden. Alignment mode. Changes made there alter the factory alignment.</td></tr>
   <tr data-hidden hidden><td><kbd>QMB STO</kbd></td><td>Hidden. Lights every lamp on the panel.</td></tr>
   <tr data-hidden hidden><td><kbd>QMB STO</kbd> <kbd>NAR</kbd></td><td>Hidden. Full reset that also reloads the region and power version the radio was built with.</td></tr>
@@ -57,7 +57,7 @@
   <p>Run this once, then log out and back in: <code>sudo usermod -aG dialout $USER</code></p>
   <p>Chrome from google.com works. Snap versions of browsers may not be able to reach USB adapters.</p>
   <h3>Using an Android phone</h3>
-  <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. Keep this page on screen until an update finishes.</p>
+  <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. The app keeps the screen on during an update. Don't press the phone's power button or switch to another app until it finishes.</p>
   <h3>The radio won't turn on, or its display is blank</h3>
   <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP or TFT without the radio answering first.</p>
   <h3>Faster backups</h3>
