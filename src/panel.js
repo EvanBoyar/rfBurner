@@ -13,7 +13,7 @@ const PANEL=[
  // CW
  {id:'KR',g:'CW',n:'Keyer',list:ONOFF,modes:'37',note:'Off makes a paddle act like a straight key, whatever menus 018 to 022 say',find:'iambic paddle straight key electronic elekey'},
  {id:'KS',g:'CW',n:'Keyer speed',...per(3,4,60,'wpm'),find:'cw sending speed'},
- {id:'BI',g:'CW',n:'Break-in',list:ONOFF,modes:'123457BD',can:1,note:'When on, a key or paddle press transmits. Off is for practice with the sidetone',find:'bk-in qsk semi full'},
+ {id:'BI',tx:1,can:1,g:'CW',n:'Break-in',list:ONOFF,modes:'123457BD',note:'When on, a key or paddle press transmits. Off is for practice with the sidetone',find:'bk-in qsk semi full'},
  {id:'SD',g:'CW',n:'Break-in delay',...per(4,30,3000,'msec',10),note:'Same as menu 064',find:'semi bk-in hang'},
  {id:'KP',g:'CW',n:'CW pitch',list:seq(0,75,i=>[dd(i),300+i*10+' Hz']),note:'Same as menu 056',find:'sidetone tone'},
  {id:'CS',g:'CW',n:'Spot tone',list:ONOFF,note:'For zero-beating another station',find:'zero beat'},
@@ -104,8 +104,8 @@ const PANEL=[
 const PAN=Object.fromEntries(PANEL.map(p=>[p.id,p]));
 const isPanel=k=>Object.hasOwn(PAN,k);
 /* A second, separate list of what may be sent, so a mistake above can't send anything else. */
-const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI[01]?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
-const PANEL_TX=/^(VX1|MX1|TX1|AC002|KY[1-9A]|PB0[1-5]|EN[01][1-5])$/;                       // only while the switch for them is on
+const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI0?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
+const PANEL_TX=/^(BI1|VX1|MX1|TX1|AC002|KY[1-9A]|PB0[1-5]|EN[01][1-5])$/;                       // only while the switch for them is on
 
 /* A control's definition as it is now: some lists depend on other settings. */
 const panelDef=(k,now)=>{const p=PAN[k];return typeof p.list==='function'?{...p,list:p.list(now)}:p};

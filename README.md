@@ -90,7 +90,7 @@ The app can also turn the radio off, and on again while its power supply is on. 
 | PR, speech processor and mic equalizer | 1 is off, 2 is on | 0 is off, 1 is on |
 | MS, meter | 2 is not listed | 2 is PO |
 
-Whatever can transmit is marked. MOX, transmit by CAT, tuning, VOX and sending messages are hidden, and blocked, until **Show controls that transmit** is turned on. It is off each time the app opens. MOX and transmit by CAT stop when you press Stop, leave the page, or after 30 seconds, and the app checks that the radio stopped. Break-in is always shown, marked **Can transmit**.
+Whatever can transmit is marked. MOX, transmit by CAT, tuning, VOX and sending messages are hidden, and blocked, until **Show controls that transmit** is turned on. It is off each time the app opens. MOX and transmit by CAT stop when you press Stop, leave the page, or after 30 seconds, and the app checks that the radio stopped. Break-in is hidden with them, because a key press transmits while it is on. A search that would find something hidden says so.
 
 ### Other firmware
 

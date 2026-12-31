@@ -152,6 +152,7 @@ h1 span{display:block;font:500 15px/1.4 Barlow,Arial,sans-serif;color:var(--dim)
 .menus select,.menus input{min-height:40px;width:210px;max-width:100%;padding:5px 10px;border:1.5px solid var(--dim);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}.menus .raw{font-family:ui-monospace,Menlo,Consolas,monospace}.menus :invalid{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
 .menus button{min-height:36px;padding:4px 12px;border:1.5px solid var(--rule);border-radius:6px;background:none;color:inherit;font-weight:500;font-size:15px;max-width:230px;white-space:normal;text-align:left}.menus button:hover{border-color:var(--ink)}.menus .ch td{background:var(--soft)}.menus .ch td:first-child{box-shadow:inset 5px 0 var(--node)}.menus .ch select,.menus .ch input{border-color:var(--node);font-weight:600}
 .menus .air{font-style:normal;font-size:13px;font-weight:600;background:var(--red);color:#fff;border-radius:4px;padding:2px 7px;margin-left:6px;white-space:nowrap}.menus .air.can{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px var(--red)}
+.kept{margin:0;padding:14px 16px}
 .menus .pair{display:flex;gap:6px}.menus .pair select{width:auto;flex:1 1 0;min-width:0}.menus .act{min-height:40px;border-color:var(--dim);white-space:nowrap}.menus .act+.act,.menus .act+.pair{margin-top:6px}.menus .f{min-width:242px}.menus .f>.act{display:block;width:100%;max-width:none;text-align:center}
 .acts .stop{background:var(--red);color:#fff;min-width:260px;min-height:84px;font-size:30px}
 .link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
@@ -234,7 +235,7 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
   <h3>Turning the radio on and off</h3>
   <p>Radio settings can do both. Turning it on works only while its power supply is on, and takes a few seconds.</p>
   <h3>Controls that transmit</h3>
-  <p>MOX, tuning, sending messages and VOX are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
+  <p>MOX, tuning, sending messages, VOX and break-in are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
   <p>Some controls work only in certain modes. The keyer switch, for example, works only in CW. The list says so when the radio is in another mode.</p>
   <h3>Using other firmware</h3>
   <p>The app knows what the values mean on Yaesu's MAIN 01-14. A menu that doesn't fit is shown as the plain value the radio sends, and you can still change it. If your firmware comes with a menu definitions file, open it under Radio settings. The project's README says how to make one.</p>
@@ -819,7 +820,7 @@ const PANEL=[
  // CW
  {id:'KR',g:'CW',n:'Keyer',list:ONOFF,modes:'37',note:'Off makes a paddle act like a straight key, whatever menus 018 to 022 say',find:'iambic paddle straight key electronic elekey'},
  {id:'KS',g:'CW',n:'Keyer speed',...per(3,4,60,'wpm'),find:'cw sending speed'},
- {id:'BI',g:'CW',n:'Break-in',list:ONOFF,modes:'123457BD',can:1,note:'When on, a key or paddle press transmits. Off is for practice with the sidetone',find:'bk-in qsk semi full'},
+ {id:'BI',tx:1,can:1,g:'CW',n:'Break-in',list:ONOFF,modes:'123457BD',note:'When on, a key or paddle press transmits. Off is for practice with the sidetone',find:'bk-in qsk semi full'},
  {id:'SD',g:'CW',n:'Break-in delay',...per(4,30,3000,'msec',10),note:'Same as menu 064',find:'semi bk-in hang'},
  {id:'KP',g:'CW',n:'CW pitch',list:seq(0,75,i=>[dd(i),300+i*10+' Hz']),note:'Same as menu 056',find:'sidetone tone'},
  {id:'CS',g:'CW',n:'Spot tone',list:ONOFF,note:'For zero-beating another station',find:'zero beat'},
@@ -910,8 +911,8 @@ const PANEL=[
 const PAN=Object.fromEntries(PANEL.map(p=>[p.id,p]));
 const isPanel=k=>Object.hasOwn(PAN,k);
 /* A second, separate list of what may be sent, so a mistake above can't send anything else. */
-const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI[01]?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
-const PANEL_TX=/^(VX1|MX1|TX1|AC002|KY[1-9A]|PB0[1-5]|EN[01][1-5])$/;                       // only while the switch for them is on
+const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI0?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
+const PANEL_TX=/^(BI1|VX1|MX1|TX1|AC002|KY[1-9A]|PB0[1-5]|EN[01][1-5])$/;                       // only while the switch for them is on
 
 /* A control's definition as it is now: some lists depend on other settings. */
 const panelDef=(k,now)=>{const p=PAN[k];return typeof p.list==='function'?{...p,list:p.list(now)}:p};
@@ -1450,7 +1451,8 @@ const changes=()=>[...PANEL.map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPa
 const inModes=s=>[...s].map(c=>MODES[c]).join(', ').replace(/, ([^,]*)$/,' or $1');
 /* Why a control can't be used right now, if it can't. */
 const idle=k=>{const m=isPanel(k)&&PAN[k].modes,now=S.menus.MD0;return m&&now&&!m.includes(now)?`Only in ${inModes(m)}. The radio is in ${MODES[now]||'another mode'}`:''};
-const keysNow=()=>[...PANEL.filter(p=>(S.mtx||!p.tx)&&(p.does||p.hold||Object.hasOwn(S.menus,p.id))).map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPanel(k))];
+const there=p=>p.does||p.hold||Object.hasOwn(S.menus,p.id),air=p=>p.g==='Transmits';
+const keysNow=()=>[...(S.mtx?[...PANEL.filter(air),...PANEL.filter(p=>!air(p))]:PANEL.filter(p=>!p.tx)).filter(there).map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPanel(k))];
 function field(k){
   const m=S.mraw&&!isPanel(k)?null:defOf(k),v=S.mset[k]??S.menus[k],a=`data-menu="${k}" aria-label="${code(k)}${esc(nameOf(k))}"`;
   if(isPanel(k)&&idle(k))return`<small>${esc(idle(k))}</small>`;
@@ -1462,15 +1464,17 @@ function field(k){
   if(m?.text)return`<input type="text" ${a} maxlength="${m.text}" value="${esc(v.trimEnd())}" spellcheck="false" autocomplete="off">`;
   return`<input type="text" class="raw" ${a} maxlength="16" value="${esc(v)}" spellcheck="false" autocomplete="off"><small>Raw value${v.length?`, ${plural(S.menus[k].length,'character')}`:''}${defOf(k)&&meaning(D(k),v)!==null?`: ${esc(told(k,v))}`:''}</small>`;
 }
-const menuRow=k=>{const p=isPanel(k),m=defOf(k),q=D(k),d=p?undefined:m?.default,v=S.mset[k]??S.menus[k],ch=S.mset[k]!==undefined,sub=[p?(q.tx?'':q.g):q?.group,m?.note].filter(Boolean).map(esc).join('. ');
-  return`<tr id="m${k}" class="${ch?'ch':''}"><td class="w"><b>${code(k)}${esc(p?q.n:q?.name||'Not described')}${m?.tx?' <i class="air">Transmits</i>':m?.can?' <i class="air can">Can transmit</i>':''}</b><small>${sub}</small></td><td class="f">${field(k)}</td><td>${ch?`<button type="button" data-do="mundo" data-k="${k}">Keep ${esc(told(k,S.menus[k]))}</button>`:d!==undefined&&!same(m,v,d)?`<button type="button" data-do="mfact" data-k="${k}">Factory: ${esc(told(k,d))}</button>`:d!==undefined?'<small>Factory value</small>':''}</td></tr>`};
+const menuRow=k=>{const p=isPanel(k),m=defOf(k),q=D(k),d=p?undefined:m?.default,v=S.mset[k]??S.menus[k],ch=S.mset[k]!==undefined,sub=[p?(air(q)?'':q.g):q?.group,m?.note].filter(Boolean).map(esc).join('. ');
+  return`<tr id="m${k}" class="${ch?'ch':''}"><td class="w"><b>${code(k)}${esc(p?q.n:q?.name||'Not described')}${m?.can?' <i class="air can">Can transmit</i>':m?.tx?' <i class="air">Transmits</i>':''}</b><small>${sub}</small></td><td class="f">${field(k)}</td><td>${ch?`<button type="button" data-do="mundo" data-k="${k}">Keep ${esc(told(k,S.menus[k]))}</button>`:d!==undefined&&!same(m,v,d)?`<button type="button" data-do="mfact" data-k="${k}">Factory: ${esc(told(k,d))}</button>`:d!==undefined?'<small>Factory value</small>':''}</td></tr>`};
 function menuRows(){
   const words=S.mfind.toLowerCase().split(/\s+/).filter(Boolean);
-  const r=keysNow().filter(k=>{const p=isPanel(k),m=defOf(k),q=D(k);
+  const fits=k=>{const p=isPanel(k),m=defOf(k),q=D(k);
     if(S.mgroup&&(p?'p:'+q.g:q?.group||'Not described')!==S.mgroup)return false;
     if(S.monly&&S.mset[k]===undefined&&(p||!m||m.default===undefined||same(m,S.menus[k],m.default)))return false;
-    const v=S.mset[k]??S.menus[k],t=`${code(k)}${nameOf(k)} ${v===undefined?'':told(k,v)} ${m?.note||''} ${q?.find||''} ${q?.does?Object.values(q.does).join(' '):''} ${q?.tx||q?.can?'transmits':''}`.toLowerCase();return words.every(w=>t.includes(w))});
-  return r.length?`<table class="menus"><thead><tr><th>Name</th><th>Setting</th><th></th></tr></thead><tbody>${r.map(menuRow).join('')}</tbody></table>`:'<p>Nothing matches.</p>'}
+    const v=S.mset[k]??S.menus[k],t=`${code(k)}${nameOf(k)} ${v===undefined?'':told(k,v)} ${m?.note||''} ${q?.find||''} ${q?.does?Object.values(q.does).join(' '):''} ${q?.tx||q?.can?'transmits':''}`.toLowerCase();return words.every(w=>t.includes(w))},r=keysNow().filter(fits);
+  /* Say so when a search or group would have found something that the switch is hiding. */
+  const kept=S.mtx||!(words.length||S.mgroup)?0:PANEL.filter(p=>p.tx&&there(p)&&fits(p.id)).length,more=kept?`<p class="kept">${kept===1?'1 control that transmits is':kept+' controls that transmit are'} hidden here. Turn on “Show controls that transmit” to see ${kept===1?'it':'them'}.</p>`:'';
+  return more+(r.length?`<table class="menus"><thead><tr><th>Name</th><th>Setting</th><th></th></tr></thead><tbody>${r.map(menuRow).join('')}</tbody></table>`:more?'':'<p class="kept">Nothing matches.</p>')}
 function menuButton(){const b=view.querySelector('[data-do=mreview]'),n=Object.keys(S.mset).length;if(!b)return;const bad=view.querySelector('.menus :invalid');b.disabled=!n||!!bad;b.textContent=bad?'Fix the marked value first':n?`Look over ${plural(n,'change')}`:'No changes yet'}
 function setMenuTo(k,v){const m=defOf(k);if(same(m,v,S.menus[k]))delete S.mset[k];else S.mset[k]=v;const r=$('m'+k);if(r)r.outerHTML=menuRow(k);menuButton()}
 screens.menus=function(){
@@ -1488,7 +1492,7 @@ screens.menus=function(){
     return draw(head(left.length?(did.length?'Some changes were not accepted':'The radio refused the change'):`${plural(did.length,'change')} written`,left.length?'The radio kept its old value for these:':'Each one was read back from the radio.')+`<div class="mid">${left.length||f?`<div class="msg">${left.length?`<ul>${left.slice(0,14).map(([k,a,b])=>`<li>${code(k)}${esc(nameOf(k))}: ${esc(told(k,b))}. It is still ${esc(told(k,S.menus[k]??a))}.</li>`).join('')}${left.length>14?`<li>and ${left.length-14} more, listed in the activity log</li>`:''}</ul>`:''}${f}</div>`:chip('Settings','Written')}</div>`+acts(btn('menus','Back to the list'),did.length&&btn('mback',`Undo ${did.length===1?'this change':'these changes'}`,'alt'),btn('leave','Done','alt')))}
   const d=S.mdefs,use=defs();
   if(!S.menus)return draw(head('Radio settings','Change the menus and the front panel controls from here. The app reads how the radio is set. If it is off, the app can turn it on, as long as its power supply is on.')+`<div class="mid"><div style="display:grid;gap:18px;width:100%;max-width:760px">${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:''}${wire('')}${d?`<p class="small">Using the menu definitions “${esc(d.name)}”${d.main.length?` for MAIN ${esc(d.main.join(', '))}`:''}. <button class="link" data-do="mforget">Stop using them</button></p>`:''}</div></div>`+acts(btn('mread','Read the radio'),btn('mwake','Turn the radio on','alt'),btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));
-  const all=Object.keys(S.menus).filter(k=>!isPanel(k)),odd=all.filter(k=>!defOf(k)).length,groups=[...new Set(all.map(k=>use.menus[three(k)]?.group||'Not described'))],pg=[...new Set(PANEL.filter(p=>S.mtx||!p.tx).map(p=>p.g))],v=S.info?.main,opt=(x,t)=>`<option value="${esc(x)}" ${x===S.mgroup?'selected':''}>${esc(t)}</option>`;
+  const all=Object.keys(S.menus).filter(k=>!isPanel(k)),odd=all.filter(k=>!defOf(k)).length,groups=[...new Set(all.map(k=>use.menus[three(k)]?.group||'Not described'))],pg=[...new Set(S.mtx?['Transmits',...PANEL.map(p=>p.g)]:PANEL.filter(p=>!p.tx).map(p=>p.g))],v=S.info?.main,opt=(x,t)=>`<option value="${esc(x)}" ${x===S.mgroup?'selected':''}>${esc(t)}</option>`;
   const say=[S.note&&esc(S.note),d&&use===STOCK&&`Your definitions “${esc(d.name)}” are for MAIN ${esc(d.main.join(', '))}, so they are not being used.`,use!==STOCK&&`Using the menu definitions “${esc(d.name)}”.`,!sure()&&`These names and values were checked on MAIN 01-14. This radio ${v?`has ${esc(v)}`:'didn’t say which version it has'}, so some could be wrong.`,odd&&!S.mraw&&`${plural(odd,'menu')} can’t be matched to a known meaning, so ${odd===1?'it shows a raw value':'they show raw values'}.`].filter(Boolean).join(' ');
   draw(head('Radio settings',say)+`<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs filter"><input type="search" id="mfind" placeholder="Search" aria-label="Search the settings" value="${esc(S.mfind)}"><select id="mgroup" aria-label="Group"><option value="">All groups</option><optgroup label="Front panel">${pg.map(g=>opt('p:'+g,g)).join('')}</optgroup><optgroup label="Menus">${groups.map(g=>opt(g,g)).join('')}</optgroup></select><label><input type="checkbox" id="monly" ${S.monly?'checked':''}>Only what is not at factory</label><label><input type="checkbox" id="mraw" ${S.mraw?'checked':''}>Raw values</label><label><input type="checkbox" role="switch" id="mtx" ${S.mtx?'checked':''}>Show controls that transmit</label></div><div class="sheet" tabindex="0" id="msheet" aria-label="Settings">${menuRows()}</div></div></div>`+
     acts(btn('mreview','No changes yet','go','disabled'),btn('mread','Read again','alt'),d?btn('mforget','Stop using these definitions','alt'):btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));menuButton()};
