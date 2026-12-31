@@ -372,7 +372,7 @@ const defOf=k=>{const m=D(k);return isPanel(k)?m:m&&!(m.moved&&!sure())&&meaning
 const code=k=>isPanel(k)?'':three(k)+' ';
 const nameOf=k=>{const m=D(k);return isPanel(k)?`${m.g}: ${m.n}`:m?`${m.group}: ${m.name}`:'Not described'};
 const told=(k,v)=>{const m=defOf(k),t=m&&meaning(m,v);return t===null||t===undefined||!m?v:t};
-const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b))||(!!m?.msg&&plain(a)===plain(b));
+const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b))||(!!m?.msg&&(m.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b)));
 const changes=()=>[...PANEL.map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPanel(k))].filter(k=>S.mset[k]!==undefined).map(k=>[isPanel(k)?k:+k,S.menus[k],S.mset[k]]);
 const inModes=s=>[...s].map(c=>MODES[c]).join(', ').replace(/, ([^,]*)$/,' or $1');
 /* Why a control can't be used right now, if it can't. */

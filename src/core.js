@@ -147,16 +147,16 @@ const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF
 class Cat{
   constructor(link){this.link=link}
   put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p)))))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
-  async line(ms=900){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59)return s}}
+  async line(ms=900,done){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59||done?.(s))return s}}
   async sync(){                                        // after any doubt: clear the line and make sure the radio is listening
     for(let i=0;i<4;i++){await sleep(120);this.link.q.length=0;await this.put(';');await sleep(120);this.link.q.length=0;await this.put('ID;');if(/^ID058[0-3];$/.test(await this.line()||''))return}
     throw new Fault('quiet');
   }
   /* Asks until the answer fits. A "no" from the radio is only believed twice in a row. */
-  async ask(s,re){
+  async ask(s,re,done,tries=6){
     let no=0;
-    for(let i=0;i<6;i++){
-      this.link.q.length=0;await this.put(s);const a=await this.line();
+    for(let i=0;i<tries;i++){
+      this.link.q.length=0;await this.put(s);const a=await this.line(900,done);
       if(a&&re.test(a))return a;
       if(a==='?;'){if(++no===2)return null}else no=0;
       if(a!=='?;'||i)await this.sync();
@@ -239,7 +239,10 @@ async function wakeRadio(port,first){
       if(/PS1;/.test(a)){log(`The radio was already on, at ${baud} baud`);return{baud,was:'on'}}
       if(!/PS0;/.test(a))continue;
       log(`The radio is off, and answered at ${baud} baud`);await cat.put('PS1;');
-      const end=clock()+20000;while(clock()<end){await sleep(700);link.q.length=0;await cat.put(';');await cat.put('ID;');if(/ID058[0-3];/.test(await cat.line(500)||'')){log('The radio is on');return{baud,was:'off'}}}
+      const end=clock()+25000;let last='';
+      while(clock()<end){await sleep(600);link.q.length=0;await cat.put('ID;');
+        for(let n=0;n<4;n++){const x=await cat.line(500);if(!x)break;last=x;if(/ID058[0-3];/.test(x)){log('The radio is on');await sleep(1500);return{baud,was:'off'}}}}     // other answers can come first
+      log('Last heard: '+(last?JSON.stringify(last):'nothing'));
       throw new Fault('noboot');
     }finally{await link.close()}
   }
@@ -371,7 +374,7 @@ function meaning(m,v){
   if(!m||typeof v!=='string')return null;
   if(m.list)return Object.hasOwn(m.list,v)?m.list[v]:null;
   if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode({...m,scale:0},x)===v.replace(/^-(0+)$/,'+$1')?x*(m.scale||1)+(m.unit?' '+m.unit:''):null}
-  if(m.msg)return plain(v)||'(empty)';
+  if(m.msg)return(m.fe?v.trimEnd():plain(v))||'(empty)';
   if(m.text)return v.length===m.text?v.trimEnd()||'(empty)':null;
   return null;
 }

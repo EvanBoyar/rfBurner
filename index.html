@@ -397,16 +397,16 @@ const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF
 class Cat{
   constructor(link){this.link=link}
   put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p)))))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
-  async line(ms=900){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59)return s}}
+  async line(ms=900,done){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59||done?.(s))return s}}
   async sync(){                                        // after any doubt: clear the line and make sure the radio is listening
     for(let i=0;i<4;i++){await sleep(120);this.link.q.length=0;await this.put(';');await sleep(120);this.link.q.length=0;await this.put('ID;');if(/^ID058[0-3];$/.test(await this.line()||''))return}
     throw new Fault('quiet');
   }
   /* Asks until the answer fits. A "no" from the radio is only believed twice in a row. */
-  async ask(s,re){
+  async ask(s,re,done,tries=6){
     let no=0;
-    for(let i=0;i<6;i++){
-      this.link.q.length=0;await this.put(s);const a=await this.line();
+    for(let i=0;i<tries;i++){
+      this.link.q.length=0;await this.put(s);const a=await this.line(900,done);
       if(a&&re.test(a))return a;
       if(a==='?;'){if(++no===2)return null}else no=0;
       if(a!=='?;'||i)await this.sync();
@@ -489,7 +489,10 @@ async function wakeRadio(port,first){
       if(/PS1;/.test(a)){log(`The radio was already on, at ${baud} baud`);return{baud,was:'on'}}
       if(!/PS0;/.test(a))continue;
       log(`The radio is off, and answered at ${baud} baud`);await cat.put('PS1;');
-      const end=clock()+20000;while(clock()<end){await sleep(700);link.q.length=0;await cat.put(';');await cat.put('ID;');if(/ID058[0-3];/.test(await cat.line(500)||'')){log('The radio is on');return{baud,was:'off'}}}
+      const end=clock()+25000;let last='';
+      while(clock()<end){await sleep(600);link.q.length=0;await cat.put('ID;');
+        for(let n=0;n<4;n++){const x=await cat.line(500);if(!x)break;last=x;if(/ID058[0-3];/.test(x)){log('The radio is on');await sleep(1500);return{baud,was:'off'}}}}     // other answers can come first
+      log('Last heard: '+(last?JSON.stringify(last):'nothing'));
       throw new Fault('noboot');
     }finally{await link.close()}
   }
@@ -621,7 +624,7 @@ function meaning(m,v){
   if(!m||typeof v!=='string')return null;
   if(m.list)return Object.hasOwn(m.list,v)?m.list[v]:null;
   if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode({...m,scale:0},x)===v.replace(/^-(0+)$/,'+$1')?x*(m.scale||1)+(m.unit?' '+m.unit:''):null}
-  if(m.msg)return plain(v)||'(empty)';
+  if(m.msg)return(m.fe?v.trimEnd():plain(v))||'(empty)';
   if(m.text)return v.length===m.text?v.trimEnd()||'(empty)':null;
   return null;
 }
@@ -892,7 +895,7 @@ const PANEL=[
  {id:'RO',g:'Controls and display',n:'Antenna rotator',hold:{RO1:'Turn counterclockwise',RO2:'Turn clockwise'},off:['RO0'],limit:120,does:{RO0:'Stop',RO3:'Slower by 1%',RO4:'Faster by 1%'},note:'Needs a rotator connected to the radio'},
  // messages
  ...[1,2,3,4,5].map(i=>({id:'KM'+i,g:'Messages',n:'CW memory '+i,msg:/^[ -:<-_}]{0,50}$/,note:'Up to 50 characters. } marks the end',find:'keyer text cq contest'})),
- ...[0,1].flatMap(k=>[1,2,3,4,5].map(i=>({id:`EM${k}${i}`,g:'Messages',n:`${k?'PSK':'RTTY'} memory ${i}`,msg:/^[ -:<-~]{0,50}$/,note:'Up to 50 characters. } marks the end. Needs the FFT-1 unit',find:'text cq encode'}))),
+ ...[0,1].flatMap(k=>[1,2,3,4,5].map(i=>({id:`EM${k}${i}`,g:'Messages',n:`${k?'PSK':'RTTY'} memory ${i}`,fe:1,msg:/^[ -:<-~]{0,50}$/,note:'Up to 50 characters. Needs the FFT-1 unit',find:'text cq encode'}))),
  {id:'LM',g:'Messages',n:'Record a voice message',modes:'1245BD',does:{...pick5('Start or stop recording message',i=>'LM0'+i),LM00:'Stop'},note:'Replaces what was recorded. Needs the DVS-6 unit',find:'dvs voice memory'},
  // what transmits: shown only with the switch on
  {id:'VX',tx:1,g:'Transmits',n:'VOX',list:ONOFF,modes:'1245BD',note:'When on, any sound at the mic transmits',find:'voice'},
@@ -915,16 +918,24 @@ const panelDef=(k,now)=>{const p=PAN[k];return typeof p.list==='function'?{...p,
 const askOf=p=>p.get||p.id;
 function pull(p,a){                                                                             // the value inside an answer, or null
   if(p.rx)return p.rx.exec(a)?.[1]??null;
+  if(p.msg)return a.slice(askOf(p).length).replace(/;$/,'').replace(/[^ -~][^]*$/,'').trimEnd();       // never written ones are full of byte 255
   const v=a.slice(askOf(p).length,-1);return p.map?p.map(v):v;
 }
-const fits=p=>p.rx||new RegExp(`^${askOf(p)}${p.msg?'[^;]{0,60}':'[^;]{1,10}'};$`);
+/* The firmware leaves the ; off its answers for the RTTY and PSK memories: it counts one character short. They end with byte 254, or after 50. */
+const unended=p=>p.fe?s=>s.length>=54||s.endsWith('\xfe'):undefined;
+/* Asks for one control. One that gives no usable answer is left out, as long as the radio itself still answers. */
+async function askPanel(cat,p){
+  try{return await cat.ask(askOf(p)+';',fits(p),unended(p),3)}
+  catch(e){if(e.kind!=='quiet')throw e;await cat.sync();log(`${p.g}: ${p.n}: no usable answer to ${askOf(p)}`);return null}
+}
+const fits=p=>p.rx||p.fe&&new RegExp(`^${askOf(p)}[^;]{0,50}$`)||new RegExp(`^${askOf(p)}${p.msg?'[^;]{0,60}':'[^;]{1,10}'};$`);
 async function readPanel(info,tick){
   const o={},ask=PANEL.filter(p=>!p.does&&!p.hold);let i=0;info.cat.panel=true;
-  for(const p of ask){tick('panel',i++,ask.length);const a=await info.cat.ask(askOf(p)+';',fits(p));if(a!==null)o[p.id]=pull(p,a)}
+  for(const p of ask){tick('panel',i++,ask.length);const a=await askPanel(info.cat,p);if(a!==null)o[p.id]=pull(p,a)}
   log(`Front panel: ${Object.keys(o).length} of ${ask.length} controls read`);return o;
 }
 const plain=v=>v.replace(/}[^]*$/,'').trimEnd();
-function agrees(p,a,b){if(a===b)return true;if(a===null)return false;if(p.msg)return plain(a)===plain(b);if(p.near)return Math.abs(a-b)<p.near;return!!p.signed&&+a===+b}
+function agrees(p,a,b){if(a===b)return true;if(a===null)return false;if(p.msg)return p.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b);if(p.near)return Math.abs(a-b)<p.near;return!!p.signed&&+a===+b}
 /* Sends one thing and says whether the radio objected. */
 async function tell(cat,s){cat.link.q.length=0;await cat.put(s+';');return(await cat.line(160))!=='?;'}
 /* Mode, band and VFO come first, because what the others accept depends on them. */
@@ -933,10 +944,11 @@ async function writePanel(info,changes,tick){
   const{cat}=info,did=[],left=[];let i=0;cat.panel=true;const at=k=>{const x=FIRST.indexOf(k);return k==='AI'?99:x<0?50:x};
   for(const[k,was,v]of[...changes].sort((a,b)=>at(a[0])-at(b[0]))){
     tick('write',i++,changes.length);const p=PAN[k];let ok=false,got=null;
-    const send=p.msg?[p.id+(v.length<50&&!v.includes('}')?v+'}':v)]:p.set?p.set(v,await cat.ask(askOf(p)+';',fits(p))||''):[askOf(p)+v];
+    const was2=p.set?await askPanel(cat,p):'';if(was2===null){log(`${p.g}: ${p.n}: left alone, because it could not be read first`);left.push([k,was,v]);continue}
+    const send=p.msg?[p.id+(!p.fe&&v.length<50&&!v.includes('}')?v+'}':p.fe&&!v?' ':v)]:p.set?p.set(v,was2):[askOf(p)+v];
     let took=true;for(const s of send)took=await tell(cat,s)&&took;
     if(!took)await cat.sync();
-    else for(let n=0;n<6&&!ok;n++){if(n)await sleep(150);const a=await cat.ask(askOf(p)+';',fits(p));got=a&&pull(p,a);ok=agrees(p,got,v)}   // some take a moment to show up
+    else for(let n=0;n<6&&!ok;n++){if(n)await sleep(150);const a=await askPanel(cat,p);got=a&&pull(p,a);ok=agrees(p,got,v)}   // some take a moment to show up
     log(`${p.g}: ${p.n}: ${was} to ${v}: ${ok?'done':took?'the radio still says '+got:'refused'}`);(ok?did:left).push([k,was,v]);
   }
   return{did,left};
@@ -1016,7 +1028,7 @@ class PracticePort{
       if(this.txt==='PS')this.say('PS0;',9);if(this.txt==='PS1'){this.asleep=false;this.boot=clock()+1500}this.txt=''}return}
     if(this.baud!==4800||this.boot>clock())return;for(const x of b){this.txt+=String.fromCharCode(x);const n={SPR:7,SPW:9}[this.txt.slice(0,3)];
     if(n){if(this.txt.length<n)continue;const c=enc(this.txt),a=c[3]<<8|c[4];this.txt='';if(n===9){this.ee.set([c[5],c[6]],a);this.say('A;')}else this.say(raw('SPR',[c[3],c[4],this.ee[a],this.ee[a+1]]));continue}
-    if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a+';',9)}}}
+    if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a.endsWith('\xfe')?a:a+';',9)}}}
   cat(s){
     const c=s.slice(0,2),n=+s.slice(2,5),h=v=>v.toString(16).toUpperCase().padStart(4,'0');
     if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^(ZZPE|DT1)/.test(s))return'';
@@ -1025,7 +1037,7 @@ class PracticePort{
     if(c==='MR'&&n>0&&n<118)return this.mem[n]?s+this.mem[n]:'?';if(c==='MW'){this.mem[n]=s.slice(5,21)+'1'+s.slice(22);return''}
     if(c==='KM'){if(s.length===3)return s+this.keys[+s[2]];this.keys[+s[2]]=s.slice(3);return''}
     if(this.baud&&s!=='IF'&&s!=='RT0'&&s!=='XT0'){const r=this.panel(s);if(r!==null)return r}
-    if(c==='IF')return'IF001'+this.vfo.slice(0,8)+this.clar+this.vfo.slice(13);if(/^(RT|XT|VM)/.test(s))return'';return s?'?':'';
+    if(c==='IF')return'IF001'+this.vfo.slice(0,8)+this.clar+this.vfo.slice(13);if(/^(RT|XT|VM)/.test(s))return'';return'?';
   }
   /* Front panel controls, refused in the same modes as on the radio. */
   panel(s){
@@ -1033,7 +1045,7 @@ class PracticePort{
     if(s==='AN0')return`AN0${this.an}0`;if(/^AN0[12]$/.test(s)){this.an=s[3];return''}if(s==='FT')return'FT'+this.ft;if(/^FT[23]$/.test(s)){this.ft=String(s[2]-2);return''}
     if(s==='RC'){this.clar='+0000';return''}if(/^R[UD]\d{4}$/.test(s)){this.clar=(s[1]==='D'?'-':'+')+s.slice(2);return''}
     if(s==='SV'){[p.FA,p.FB]=[p.FB,p.FA];return''}if(s==='AB'){p.FB=p.FA;return''}if(s==='BA'){p.FA=p.FB;return''}if(/^BS\d\d$/.test(s)){p.FA=['01810000','03750000','','07150000','10120000','14250000','18130000','21300000','24950000','28500000','50125000','15000000'][+s.slice(2)];return''}
-    if(s==='AC002'||/^(CH[01]|B[UD]0|E[UD]\d{3}|UP|DN|EK|QS|QI|QR|MA|AM|PS0)$/.test(s)||(cw&&/^KY[1-9A]$/.test(s)))return'';if(/^(RO|EN|EM|VF|LM|PB|ZI|KY)/.test(s))return'?';
+    if(s==='AC002'||/^(CH[01]|B[UD]0|E[UD]\d{3}|UP|DN|EK|QS|QI|QR|MA|AM|PS0)$/.test(s)||(cw&&/^KY[1-9A]$/.test(s)))return'';if(/^EM[01][1-5]/.test(s)){this.em??={'01':'CQ CQ DE K1ABC'};const k=s.slice(2,4);if(s.length===4)return s+(this.em[k]===undefined?'\xff'.repeat(50):this.em[k]+'\xfe');this.em[k]=s.slice(4);return''}if(/^(RO|EN|VF|LM|PB|ZI|KY)/.test(s))return'?';
     const k=Object.keys(p).filter(k=>s.startsWith(k)).sort((a,b)=>b.length-a.length)[0];if(!k)return null;
     const d=PAN[k],v=s.slice(k.length);if(!v)return s+(k==='KR'&&!cw?'0':p[k]);
     if(v.length!==p[k].length||d?.modes&&!d.modes.includes(p.MD0)||(k==='CO00'&&v==='02'&&!cw))return'?';
@@ -1433,7 +1445,7 @@ const defOf=k=>{const m=D(k);return isPanel(k)?m:m&&!(m.moved&&!sure())&&meaning
 const code=k=>isPanel(k)?'':three(k)+' ';
 const nameOf=k=>{const m=D(k);return isPanel(k)?`${m.g}: ${m.n}`:m?`${m.group}: ${m.name}`:'Not described'};
 const told=(k,v)=>{const m=defOf(k),t=m&&meaning(m,v);return t===null||t===undefined||!m?v:t};
-const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b))||(!!m?.msg&&plain(a)===plain(b));
+const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b))||(!!m?.msg&&(m.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b)));
 const changes=()=>[...PANEL.map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPanel(k))].filter(k=>S.mset[k]!==undefined).map(k=>[isPanel(k)?k:+k,S.menus[k],S.mset[k]]);
 const inModes=s=>[...s].map(c=>MODES[c]).join(', ').replace(/, ([^,]*)$/,' or $1');
 /* Why a control can't be used right now, if it can't. */

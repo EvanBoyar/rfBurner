@@ -13,7 +13,7 @@ class PracticePort{
       if(this.txt==='PS')this.say('PS0;',9);if(this.txt==='PS1'){this.asleep=false;this.boot=clock()+1500}this.txt=''}return}
     if(this.baud!==4800||this.boot>clock())return;for(const x of b){this.txt+=String.fromCharCode(x);const n={SPR:7,SPW:9}[this.txt.slice(0,3)];
     if(n){if(this.txt.length<n)continue;const c=enc(this.txt),a=c[3]<<8|c[4];this.txt='';if(n===9){this.ee.set([c[5],c[6]],a);this.say('A;')}else this.say(raw('SPR',[c[3],c[4],this.ee[a],this.ee[a+1]]));continue}
-    if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a+';',9)}}}
+    if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a.endsWith('\xfe')?a:a+';',9)}}}
   cat(s){
     const c=s.slice(0,2),n=+s.slice(2,5),h=v=>v.toString(16).toUpperCase().padStart(4,'0');
     if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^(ZZPE|DT1)/.test(s))return'';
@@ -22,7 +22,7 @@ class PracticePort{
     if(c==='MR'&&n>0&&n<118)return this.mem[n]?s+this.mem[n]:'?';if(c==='MW'){this.mem[n]=s.slice(5,21)+'1'+s.slice(22);return''}
     if(c==='KM'){if(s.length===3)return s+this.keys[+s[2]];this.keys[+s[2]]=s.slice(3);return''}
     if(this.baud&&s!=='IF'&&s!=='RT0'&&s!=='XT0'){const r=this.panel(s);if(r!==null)return r}
-    if(c==='IF')return'IF001'+this.vfo.slice(0,8)+this.clar+this.vfo.slice(13);if(/^(RT|XT|VM)/.test(s))return'';return s?'?':'';
+    if(c==='IF')return'IF001'+this.vfo.slice(0,8)+this.clar+this.vfo.slice(13);if(/^(RT|XT|VM)/.test(s))return'';return'?';
   }
   /* Front panel controls, refused in the same modes as on the radio. */
   panel(s){
@@ -30,7 +30,7 @@ class PracticePort{
     if(s==='AN0')return`AN0${this.an}0`;if(/^AN0[12]$/.test(s)){this.an=s[3];return''}if(s==='FT')return'FT'+this.ft;if(/^FT[23]$/.test(s)){this.ft=String(s[2]-2);return''}
     if(s==='RC'){this.clar='+0000';return''}if(/^R[UD]\d{4}$/.test(s)){this.clar=(s[1]==='D'?'-':'+')+s.slice(2);return''}
     if(s==='SV'){[p.FA,p.FB]=[p.FB,p.FA];return''}if(s==='AB'){p.FB=p.FA;return''}if(s==='BA'){p.FA=p.FB;return''}if(/^BS\d\d$/.test(s)){p.FA=['01810000','03750000','','07150000','10120000','14250000','18130000','21300000','24950000','28500000','50125000','15000000'][+s.slice(2)];return''}
-    if(s==='AC002'||/^(CH[01]|B[UD]0|E[UD]\d{3}|UP|DN|EK|QS|QI|QR|MA|AM|PS0)$/.test(s)||(cw&&/^KY[1-9A]$/.test(s)))return'';if(/^(RO|EN|EM|VF|LM|PB|ZI|KY)/.test(s))return'?';
+    if(s==='AC002'||/^(CH[01]|B[UD]0|E[UD]\d{3}|UP|DN|EK|QS|QI|QR|MA|AM|PS0)$/.test(s)||(cw&&/^KY[1-9A]$/.test(s)))return'';if(/^EM[01][1-5]/.test(s)){this.em??={'01':'CQ CQ DE K1ABC'};const k=s.slice(2,4);if(s.length===4)return s+(this.em[k]===undefined?'\xff'.repeat(50):this.em[k]+'\xfe');this.em[k]=s.slice(4);return''}if(/^(RO|EN|VF|LM|PB|ZI|KY)/.test(s))return'?';
     const k=Object.keys(p).filter(k=>s.startsWith(k)).sort((a,b)=>b.length-a.length)[0];if(!k)return null;
     const d=PAN[k],v=s.slice(k.length);if(!v)return s+(k==='KR'&&!cw?'0':p[k]);
     if(v.length!==p[k].length||d?.modes&&!d.modes.includes(p.MD0)||(k==='CO00'&&v==='02'&&!cw))return'?';
