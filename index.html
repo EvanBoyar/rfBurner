@@ -231,6 +231,8 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
   <p>Set menu 039 CAT RATE to 38400 and turn the radio off and on. A full backup then takes a minute or two.</p>
   <h3>Changing settings</h3>
   <p>Radio settings reads every menu and front panel control into a list you can search. Change as many as you like, look them over, then write them all at once. Each one is read back from the radio.</p>
+  <h3>Turning the radio on and off</h3>
+  <p>Radio settings can do both. Turning it on works only while its power supply is on, and takes a few seconds.</p>
   <h3>Controls that transmit</h3>
   <p>MOX, tuning, sending messages and VOX are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
   <p>Some controls work only in certain modes. The keyer switch, for example, works only in CW. The list says so when the radio is in another mode.</p>
@@ -391,7 +393,7 @@ const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 /* The only commands this app may ever send to a running radio. None of them can key the transmitter.
    The front panel controls (panel.js) have a list of their own, and what can transmit needs cat.tx, which only the switch in Menu settings sets.
    JP, ZZ, DT, SPR and SPW are not in Yaesu's manual. */
-const ALLOWED=/^(;|ID;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
+const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
 class Cat{
   constructor(link){this.link=link}
   put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p)))))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
@@ -472,6 +474,26 @@ async function findRadio(port,first){
     }finally{if(!keep)await link.close()}
   }
   log('No answer at 38400, 4800, 9600 or 19200 baud');return null;
+}
+
+/* Turns the radio on. When it is off, with its power supply on, its processor sleeps until something arrives on the cable. It then listens
+   for about three seconds: PS; is answered with PS0; and PS1; turns it on. So the right speed is found before anything is switched. */
+async function wakeRadio(port,first){
+  const speeds=[...new Set([first,38400,4800,9600,19200].filter(Boolean))];
+  for(const baud of speeds){
+    const link=new Link(port);await link.open(baud);
+    try{
+      const cat=new Cat(link),ask=async()=>{link.q.length=0;await cat.put('PS;');return await cat.line(400)||''};
+      await cat.put(';');await sleep(1200);                                   // the first byte only wakes it
+      let a=await ask();if(!/PS[01];/.test(a))a=await ask();
+      if(/PS1;/.test(a)){log(`The radio was already on, at ${baud} baud`);return{baud,was:'on'}}
+      if(!/PS0;/.test(a))continue;
+      log(`The radio is off, and answered at ${baud} baud`);await cat.put('PS1;');
+      const end=clock()+20000;while(clock()<end){await sleep(700);link.q.length=0;await cat.put(';');await cat.put('ID;');if(/ID058[0-3];/.test(await cat.line(500)||'')){log('The radio is on');return{baud,was:'off'}}}
+      throw new Fault('noboot');
+    }finally{await link.close()}
+  }
+  log('Nothing answered at any speed, on or off');return null;
 }
 
 /* ================================================================ settings: backup and restore */
@@ -990,7 +1012,9 @@ class PracticePort{
   async close(){try{this.c.close()}catch{}this.readable=this.writable=null}
   say(b,ms=0){const u=typeof b==='string'?enc(b):Uint8Array.from(b);const c=this.c,go=()=>{try{c.enqueue(u)}catch{}};ms?setTimeout(go,ms):queueMicrotask(go)}
   rx_off(){}
-  rx_on(b){if(this.baud!==4800)return;for(const x of b){this.txt+=String.fromCharCode(x);const n={SPR:7,SPW:9}[this.txt.slice(0,3)];
+  rx_on(b){if(this.asleep){for(const x of b){if(!this.heard||clock()-this.heard>3000){this.heard=clock();this.txt='';continue}this.heard=clock();if(this.baud!==4800)continue;if(x!==59){this.txt+=String.fromCharCode(x);continue}
+      if(this.txt==='PS')this.say('PS0;',9);if(this.txt==='PS1'){this.asleep=false;this.boot=clock()+1500}this.txt=''}return}
+    if(this.baud!==4800||this.boot>clock())return;for(const x of b){this.txt+=String.fromCharCode(x);const n={SPR:7,SPW:9}[this.txt.slice(0,3)];
     if(n){if(this.txt.length<n)continue;const c=enc(this.txt),a=c[3]<<8|c[4];this.txt='';if(n===9){this.ee.set([c[5],c[6]],a);this.say('A;')}else this.say(raw('SPR',[c[3],c[4],this.ee[a],this.ee[a+1]]));continue}
     if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a+';',9)}}}
   cat(s){
@@ -1005,7 +1029,7 @@ class PracticePort{
   }
   /* Front panel controls, refused in the same modes as on the radio. */
   panel(s){
-    const p=this.pan,cw='37'.includes(p.MD0);
+    const p=this.pan,cw='37'.includes(p.MD0);if(s==='PS')return'PS1';if(s==='PS0'){this.asleep=true;this.heard=0;return''}
     if(s==='AN0')return`AN0${this.an}0`;if(/^AN0[12]$/.test(s)){this.an=s[3];return''}if(s==='FT')return'FT'+this.ft;if(/^FT[23]$/.test(s)){this.ft=String(s[2]-2);return''}
     if(s==='RC'){this.clar='+0000';return''}if(/^R[UD]\d{4}$/.test(s)){this.clar=(s[1]==='D'?'-':'+')+s.slice(2);return''}
     if(s==='SV'){[p.FA,p.FB]=[p.FB,p.FA];return''}if(s==='AB'){p.FB=p.FA;return''}if(s==='BA'){p.FA=p.FB;return''}if(/^BS\d\d$/.test(s)){p.FA=['01810000','03750000','','07150000','10120000','14250000','18130000','21300000','24950000','28500000','50125000','15000000'][+s.slice(2)];return''}
@@ -1442,7 +1466,7 @@ screens.menus=function(){
   if(S.sub==='read')return draw(head('Reading the settings','Nothing on the radio is changed. Leave it on.')+bars(['menus','Menus'],['panel','Front panel'])+'<p class="small" id="left"></p>');
   if(S.sub==='write')return draw(head('Changing the settings','Leave the radio on.')+bars(['write','Changes'],['panel','Reading the front panel again']));
   if(S.sub==='act')return draw(head(esc(S.act.t),'Leave the radio on.')+bars(['panel','Reading the front panel again']));
-  if(S.sub==='trouble')return draw(head(S.note.h)+notice(S.note.b)+acts(btn('mread','Read the radio'),btn('other4','Choose another adapter','alt'),S.menus&&btn('menus','Back to the list','alt'),btn('leave','Back','alt')));
+  if(S.sub==='trouble')return draw(head(S.note.h)+notice(S.note.b)+acts(btn('mread','Read the radio'),btn('mwake','Turn the radio on','alt'),btn('other4','Choose another adapter','alt'),S.menus&&btn('menus','Back to the list','alt'),btn('leave','Back','alt')));
   if(S.sub==='ask'){const p=PAN[S.act.k],h=S.act.hold;return draw(head(`${esc(S.act.t)}?`,p.tx?'This puts you on the air, on the frequency the radio is set to now.':'')+notice(`<p>${p.tx?'Connect an antenna or a dummy load first, and make sure you may transmit on this frequency. ':''}${esc(S.act.warn||(p.note?p.note+'.':''))}</p>${h?`<p>It stops when you press Stop, or after ${p.limit} seconds. If this app or the cable stops working in the meantime, turn the radio off with its own power button.</p>`:''}`)+acts(btn('mgo',p.tx?(h?'Transmit now':'Send now'):'Do it','go'),btn('menus','Back to the list','alt')))}
   if(S.sub==='hold')return draw(head(S.act.rf?'Transmitting':esc(S.act.t),`<span id="holdleft">Stops by itself in ${PAN[S.act.k].limit} seconds.</span>`)+`<div class="mid"></div>`+acts(btn('mstop','Stop','go stop')));
   if(S.sub==='review'){const c=changes(),on=c.filter(([k,,v])=>(k==='BI'||k==='VX')&&v==='1').map(x=>PAN[x[0]].n);return draw(head(`Write ${plural(c.length,'change')}?`,'Each one is read back from the radio afterwards.')+
@@ -1451,7 +1475,7 @@ screens.menus=function(){
   if(S.sub==='done'){const{did,left,forgets}=S.mdone,f=forgets.length?`<p>The radio will forget ${forgets.length===1?'menu '+three(forgets[0]):'menus '+forgets.map(three).join(', ')} when it is turned off. To make it remember, change any menu on the radio itself before turning it off.</p>`:'';
     return draw(head(left.length?(did.length?'Some changes were not accepted':'The radio refused the change'):`${plural(did.length,'change')} written`,left.length?'The radio kept its old value for these:':'Each one was read back from the radio.')+`<div class="mid">${left.length||f?`<div class="msg">${left.length?`<ul>${left.slice(0,14).map(([k,a,b])=>`<li>${code(k)}${esc(nameOf(k))}: ${esc(told(k,b))}. It is still ${esc(told(k,S.menus[k]??a))}.</li>`).join('')}${left.length>14?`<li>and ${left.length-14} more, listed in the activity log</li>`:''}</ul>`:''}${f}</div>`:chip('Settings','Written')}</div>`+acts(btn('menus','Back to the list'),did.length&&btn('mback',`Undo ${did.length===1?'this change':'these changes'}`,'alt'),btn('leave','Done','alt')))}
   const d=S.mdefs,use=defs();
-  if(!S.menus)return draw(head('Radio settings','Change the menus and the front panel controls from here. Turn the radio on as usual, and the app will read how it is set.')+`<div class="mid"><div style="display:grid;gap:18px;width:100%;max-width:760px">${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:''}${wire('')}${d?`<p class="small">Using the menu definitions “${esc(d.name)}”${d.main.length?` for MAIN ${esc(d.main.join(', '))}`:''}. <button class="link" data-do="mforget">Stop using them</button></p>`:''}</div></div>`+acts(btn('mread','Read the radio'),btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));
+  if(!S.menus)return draw(head('Radio settings','Change the menus and the front panel controls from here. The app reads how the radio is set. If it is off, the app can turn it on, as long as its power supply is on.')+`<div class="mid"><div style="display:grid;gap:18px;width:100%;max-width:760px">${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:''}${wire('')}${d?`<p class="small">Using the menu definitions “${esc(d.name)}”${d.main.length?` for MAIN ${esc(d.main.join(', '))}`:''}. <button class="link" data-do="mforget">Stop using them</button></p>`:''}</div></div>`+acts(btn('mread','Read the radio'),btn('mwake','Turn the radio on','alt'),btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));
   const all=Object.keys(S.menus).filter(k=>!isPanel(k)),odd=all.filter(k=>!defOf(k)).length,groups=[...new Set(all.map(k=>use.menus[three(k)]?.group||'Not described'))],pg=[...new Set(PANEL.filter(p=>S.mtx||!p.tx).map(p=>p.g))],v=S.info?.main,opt=(x,t)=>`<option value="${esc(x)}" ${x===S.mgroup?'selected':''}>${esc(t)}</option>`;
   const say=[S.note&&esc(S.note),d&&use===STOCK&&`Your definitions “${esc(d.name)}” are for MAIN ${esc(d.main.join(', '))}, so they are not being used.`,use!==STOCK&&`Using the menu definitions “${esc(d.name)}”.`,!sure()&&`These names and values were checked on MAIN 01-14. This radio ${v?`has ${esc(v)}`:'didn’t say which version it has'}, so some could be wrong.`,odd&&!S.mraw&&`${plural(odd,'menu')} can’t be matched to a known meaning, so ${odd===1?'it shows a raw value':'they show raw values'}.`].filter(Boolean).join(' ');
   draw(head('Radio settings',say)+`<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs filter"><input type="search" id="mfind" placeholder="Search" aria-label="Search the settings" value="${esc(S.mfind)}"><select id="mgroup" aria-label="Group"><option value="">All groups</option><optgroup label="Front panel">${pg.map(g=>opt('p:'+g,g)).join('')}</optgroup><optgroup label="Menus">${groups.map(g=>opt(g,g)).join('')}</optgroup></select><label><input type="checkbox" id="monly" ${S.monly?'checked':''}>Only what is not at factory</label><label><input type="checkbox" id="mraw" ${S.mraw?'checked':''}>Raw values</label><label><input type="checkbox" role="switch" id="mtx" ${S.mtx?'checked':''}>Show controls that transmit</label></div><div class="sheet" tabindex="0" id="msheet" aria-label="Settings">${menuRows()}</div></div></div>`+
@@ -1476,15 +1500,21 @@ Object.assign(tools,{
   mback(){S.mset=Object.fromEntries(S.mdone.did.filter(([k,a])=>a!==null&&!(PAN[k]?.tx&&a==='1'&&!S.mtx)).map(([k,a])=>[k,a]));go('menus','','review')},
   /* A button: what can transmit, and what can't be taken back, is asked about first. */
   mask(b){const k=b.dataset.k,p=PAN[k],c=b.dataset.c||$('a'+k).value,t=p.does?.[c]||p.hold?.[c],stops=/^(PB00|RO0|LM00)$/.test(c);
-    const warn={AM:'This replaces what is in the selected memory channel.',QI:'This adds the current frequency to quick memory, and the oldest one drops off.',PS0:'The app can’t talk to the radio once it is off.'}[c]||(/^LM0[1-5]$/.test(c)?'This replaces the message recorded there.':'');
+    const warn={AM:'This replaces what is in the selected memory channel.',QI:'This adds the current frequency to quick memory, and the oldest one drops off.',PS0:'You can turn it on again from this app while its power supply is on.'}[c]||(/^LM0[1-5]$/.test(c)?'This replaces the message recorded there.':'');
     if(p.tx&&!S.mtx)return;S.act={k,c,t:p.hold?.[c]?(p.tx?`Transmit ${k==='MX'?'with MOX':'by CAT'}`:t):t,warn,hold:!!p.hold?.[c],rf:!!p.tx};
     return!stops&&(p.tx||warn||p.hold?.[c])?go('menus','','ask'):tools.mgo()},
   mgo(){const x=S.act,p=PAN[x.k];let fresh,said='';if(p.tx&&!S.mtx)return go('menus');x.stop=false;
     return menuWork(x.hold?'hold':'act',async(i,t)=>{
       if(x.hold){const w=await holdOn(i,p,x.c,()=>x.stop,s=>{const e=$('holdleft');if(e)e.textContent=`Stops by itself in ${s} second${s===1?'':'s'}.`});said=w==='refused'?`The radio refused: ${x.t}.`:w==='quiet'?'The radio stopped answering for a moment, so the app stopped. It is off now.':`${x.t}: stopped.`;go('menus','','act')}
-      else{const ok=await tell(i.cat,x.c);log(`${p.g}: ${x.t}: ${ok?'sent':'refused'}`);said=ok?`Sent: ${x.t}.`:`The radio refused: ${x.t}.${p.note?` ${p.note}.`:''}`;if(!ok)await i.cat.sync();if(ok&&x.c==='PS0')return;await sleep(300)}
+      else{const ok=await tell(i.cat,x.c);log(`${p.g}: ${x.t}: ${ok?'sent':'refused'}`);said=ok?`Sent: ${x.t}.`:`The radio refused: ${x.t}.${p.note?` ${p.note}.`:''}`;if(!ok)await i.cat.sync();if(ok&&x.c==='PS0'){x.dark=true;return}await sleep(300)}
       if(x.rf&&!x.hold)return;                          // leave the line quiet while it is on the air
-      fresh=await freshPanel(i,t)},()=>{fresh?.();go('menus',said)})},
+      fresh=await freshPanel(i,t)},()=>{if(x.dark){S.menus=null;S.mset={};return go('menus','The radio is off.')}fresh?.();go('menus',said)})},
+  async mwake(){
+    if(!S.port&&!await getPort())return;S.now='Turning the radio on';go('menus');let r,bad;
+    await guard(async()=>{try{r=await wakeRadio(S.port,S.baud)}catch(e){bad=e;log('Stopped: '+(e.kind||e.stack||e.message))}});S.now='';
+    if(bad){if(bad.kind!=='noboot')S.port=null;return go('menus',bad.kind==='noboot'?{h:'The radio didn’t finish starting',b:'It answered and was told to turn on, but the app hasn’t heard from it since. If its display is lit, press Read the radio.'}:bad instanceof Fault?GONE:portTrouble(bad),'trouble')}
+    if(!r)return go('menus',{h:'The radio didn’t answer',b:'<ul><li>Is its power supply on? The app can’t turn that on.</li><li>Is the cable in the CAT jack, and pushed in at both ends?</li><li>Was the right adapter chosen?</li></ul>'},'trouble');
+    S.baud=r.baud;return tools.mread()},
   mdefs(){$('pickbook').value='';$('pickbook').onpicked=async t=>{try{const d=openDefs(t);S.mdefs=d;S.mset={};await keep('menus',t);log(`Menu definitions: ${d.name}, ${Object.keys(d.menus).length} menus`);go('menus')}catch(e){go('menus',e instanceof Fault?e.message:'This file could not be read.')}};$('pickbook').click()},
   async mforget(){S.mdefs=null;S.mset={};await forget('menus');log('Back to the built-in menu definitions');go('menus')}
 });

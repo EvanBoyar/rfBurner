@@ -83,6 +83,8 @@ On any other MAIN version, 124 and 185 are shown as raw values.
 
 The same list has the controls that aren't menus: keyer, power, gains, filters, VFOs, mode, band, memory buttons and so on. They are described in `src/panel.js` and were checked against MAIN 01-14's own command code. Some work only in certain modes, and the list says so. The keyer switch, for example, works only in CW, and the radio always reports it as off in other modes.
 
+The app can also turn the radio off, and on again while its power supply is on. With the radio off, the first byte on the cable wakes its processor for about three seconds. `PS;` is then answered with `PS0;`, and `PS1;` turns it on.
+
 | Command | CAT manual | MAIN 01-14 |
 | --- | --- | --- |
 | PR, speech processor and mic equalizer | 1 is off, 2 is on | 0 is off, 1 is on |

@@ -143,7 +143,7 @@ const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 /* The only commands this app may ever send to a running radio. None of them can key the transmitter.
    The front panel controls (panel.js) have a list of their own, and what can transmit needs cat.tx, which only the switch in Menu settings sets.
    JP, ZZ, DT, SPR and SPW are not in Yaesu's manual. */
-const ALLOWED=/^(;|ID;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
+const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
 class Cat{
   constructor(link){this.link=link}
   put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p)))))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
@@ -224,6 +224,26 @@ async function findRadio(port,first){
     }finally{if(!keep)await link.close()}
   }
   log('No answer at 38400, 4800, 9600 or 19200 baud');return null;
+}
+
+/* Turns the radio on. When it is off, with its power supply on, its processor sleeps until something arrives on the cable. It then listens
+   for about three seconds: PS; is answered with PS0; and PS1; turns it on. So the right speed is found before anything is switched. */
+async function wakeRadio(port,first){
+  const speeds=[...new Set([first,38400,4800,9600,19200].filter(Boolean))];
+  for(const baud of speeds){
+    const link=new Link(port);await link.open(baud);
+    try{
+      const cat=new Cat(link),ask=async()=>{link.q.length=0;await cat.put('PS;');return await cat.line(400)||''};
+      await cat.put(';');await sleep(1200);                                   // the first byte only wakes it
+      let a=await ask();if(!/PS[01];/.test(a))a=await ask();
+      if(/PS1;/.test(a)){log(`The radio was already on, at ${baud} baud`);return{baud,was:'on'}}
+      if(!/PS0;/.test(a))continue;
+      log(`The radio is off, and answered at ${baud} baud`);await cat.put('PS1;');
+      const end=clock()+20000;while(clock()<end){await sleep(700);link.q.length=0;await cat.put(';');await cat.put('ID;');if(/ID058[0-3];/.test(await cat.line(500)||'')){log('The radio is on');return{baud,was:'off'}}}
+      throw new Fault('noboot');
+    }finally{await link.close()}
+  }
+  log('Nothing answered at any speed, on or off');return null;
 }
 
 /* ================================================================ settings: backup and restore */

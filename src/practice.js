@@ -9,7 +9,9 @@ class PracticePort{
   async close(){try{this.c.close()}catch{}this.readable=this.writable=null}
   say(b,ms=0){const u=typeof b==='string'?enc(b):Uint8Array.from(b);const c=this.c,go=()=>{try{c.enqueue(u)}catch{}};ms?setTimeout(go,ms):queueMicrotask(go)}
   rx_off(){}
-  rx_on(b){if(this.baud!==4800)return;for(const x of b){this.txt+=String.fromCharCode(x);const n={SPR:7,SPW:9}[this.txt.slice(0,3)];
+  rx_on(b){if(this.asleep){for(const x of b){if(!this.heard||clock()-this.heard>3000){this.heard=clock();this.txt='';continue}this.heard=clock();if(this.baud!==4800)continue;if(x!==59){this.txt+=String.fromCharCode(x);continue}
+      if(this.txt==='PS')this.say('PS0;',9);if(this.txt==='PS1'){this.asleep=false;this.boot=clock()+1500}this.txt=''}return}
+    if(this.baud!==4800||this.boot>clock())return;for(const x of b){this.txt+=String.fromCharCode(x);const n={SPR:7,SPW:9}[this.txt.slice(0,3)];
     if(n){if(this.txt.length<n)continue;const c=enc(this.txt),a=c[3]<<8|c[4];this.txt='';if(n===9){this.ee.set([c[5],c[6]],a);this.say('A;')}else this.say(raw('SPR',[c[3],c[4],this.ee[a],this.ee[a+1]]));continue}
     if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a+';',9)}}}
   cat(s){
@@ -24,7 +26,7 @@ class PracticePort{
   }
   /* Front panel controls, refused in the same modes as on the radio. */
   panel(s){
-    const p=this.pan,cw='37'.includes(p.MD0);
+    const p=this.pan,cw='37'.includes(p.MD0);if(s==='PS')return'PS1';if(s==='PS0'){this.asleep=true;this.heard=0;return''}
     if(s==='AN0')return`AN0${this.an}0`;if(/^AN0[12]$/.test(s)){this.an=s[3];return''}if(s==='FT')return'FT'+this.ft;if(/^FT[23]$/.test(s)){this.ft=String(s[2]-2);return''}
     if(s==='RC'){this.clar='+0000';return''}if(/^R[UD]\d{4}$/.test(s)){this.clar=(s[1]==='D'?'-':'+')+s.slice(2);return''}
     if(s==='SV'){[p.FA,p.FB]=[p.FB,p.FA];return''}if(s==='AB'){p.FB=p.FA;return''}if(s==='BA'){p.FA=p.FB;return''}if(/^BS\d\d$/.test(s)){p.FA=['01810000','03750000','','07150000','10120000','14250000','18130000','21300000','24950000','28500000','50125000','15000000'][+s.slice(2)];return''}
