@@ -3,7 +3,7 @@ class PracticePort{
   constructor(fail){Object.assign(this,{fail,quick:true,mode:'on',v:{main:'01-10',dsp:'05-54',tft:'01-06'},vfo:'07000000+000000100000'});this.menus=[...FACTORY];this.menus[4]='FTDX1200    ';this.mem={};this.keys=['','CQ CQ DE K1ABC K}','599}','}','DE FTDX1200 K}','R 5NN K}'];this.mem[1]='07000000+000000110000';
     for(const[n,v]of[[1,'0300'],[17,'075'],[56,'06'],[110,'08'],[128,'02'],[181,'035']])this.menus[n-1]=v;
     for(const[c,v]of[[1,'07074000+0000008'],[2,'14074000+000000C'],[3,'03573000+000000C'],[4,'07185000+0000001'],[5,'14300000+0000002'],[6,'10136000+000000C'],[7,'50125000+0000002'],[8,'29600000+0000004'],[100,'07000000+0000001'],[101,'07300000+0000001']])this.mem[c]=v+(c===8?'12002':'10000');
-    this.ee=new Uint8Array(0x46ca).map((_,i)=>i*7+(i>>8));this.ee.set([0xa5,0x5a,0,0x60],4);this.live=0x60;for(let i=0;i<16;i++)this.ee[0x23e0+i]=0;for(const a of[0x1cd,0x197,0x1a9])this.ee[a]=0}
+    this.ee=new Uint8Array(0x46ca).map((_,i)=>i*7+(i>>8));this.ee.set([0xa5,0x5a,0,0x60],4);this.live=0x60;for(let i=0;i<16;i++)this.ee[0x23e0+i]=0;for(const a of[0x1cd,0x197,0x1a9])this.ee[a]=0;for(const[a,h,l]of SPANS)this.ee[a]=(h?+this.menus[h-1]:0)<<4|(l?+this.menus[l-1]:0)}
   async open(o){this.baud=o.baudRate;this.txt='';this.q=[];this.st=0;this.got=0;this.readable=new ReadableStream({start:c=>this.c=c});this.writable=new WritableStream({write:b=>this['rx_'+this.mode](b)})}
   async setSignals(){}
   async close(){try{this.c.close()}catch{}this.readable=this.writable=null}
@@ -16,7 +16,7 @@ class PracticePort{
     const c=s.slice(0,2),n=+s.slice(2,5),h=v=>v.toString(16).toUpperCase().padStart(4,'0');
     if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^(ZZPE|DT1)/.test(s))return'';
     if(s==='ID')return'ID0583';if(s==='VERAH058H')return`VER MV${this.v.main} DSP${this.v.dsp} TFT${this.v.tft} L00-00`;
-    if(c==='EX'&&n>0&&n<197){if(s.length===5)return s+this.menus[n-1];this.menus[n-1]=s.slice(5);return''}
+    if(c==='EX'&&n>0&&n<197){if(s.length===5)return s+this.menus[n-1];if(meaning(STOCK.menus[three(n)],s.slice(5))===null)return'?';this.menus[n-1]=s.slice(5);return''}
     if(c==='MR'&&n>0&&n<118)return this.mem[n]?s+this.mem[n]:'?';if(c==='MW'){this.mem[n]=s.slice(5,21)+'1'+s.slice(22);return''}
     if(c==='KM'){if(s.length===3)return s+this.keys[+s[2]];this.keys[+s[2]]=s.slice(3);return''}
     if(c==='IF')return'IF001'+this.vfo;if(/^(RT|XT|VM)/.test(s))return'';return s?'?':'';

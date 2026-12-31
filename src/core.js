@@ -201,6 +201,7 @@ class Cat{
     return false;
   }
 }
+const isSpan=n=>n>=128&&n<=150&&!(n&1);
 const three=n=>String(n).padStart(3,'0');
 const raw=(name,d)=>{const s=name+String.fromCharCode(...d);return s+String.fromCharCode([...s].reduce((a,c)=>a+c.charCodeAt(0),0)&255)+';'};
 /* Two memory answers mean the same if only the "memory in use" digit or the sign of a zero offset differs. */
@@ -232,6 +233,15 @@ const chan=n=>n<100?String(n):'P'+(((n-100)>>1)+1)+(n&1?'U':'L');
 const CHANNELS=117, EE=0x46ca, CONFIG=[6,8], ALIGN=[0x0a,0x16a], USER=[0x16a,EE], MEM=0x23fe, MEMSZ=0x44, BITS=0x23e0;
 /* Twelve display settings the radio accepts over CAT but forgets when it is turned off. On MAIN 01-14 they are written where the radio keeps them. */
 const SPANS=[[0x18a,130,132],[0x18b,134,136],[0x18c,138,140],[0x18d,142,144],[0x18e,146,148],[0x18f,150,0],[0x1a0,0,128]];
+
+/* Writes those twelve where they last. The value of each comes from get(menu number). */
+async function keepSpans(cat,get){
+  const want=k=>{const v=k?get(k):'';return/^0[0-9]$/.test(v||'')?+v:null},now={};
+  for(const a of[0x18a,0x18c,0x18e,0x1a0]){const d=await cat.peek(a);if(d){now[a]=d[0];now[a+1]=d[1]}}
+  const next={...now};for(const[a,h,l]of SPANS){if(!(a in now))continue;const x=want(h),y=want(l);next[a]=(x===null?now[a]&0xf0:x<<4)|(y===null?now[a]&15:y)}
+  let ok=true;for(const a of[0x18a,0x18c,0x18e,0x1a0])if(a in now&&(next[a]!==now[a]||next[a+1]!==now[a+1]))ok=await cat.poke(a,[next[a],next[a+1]])&&ok;
+  return ok&&Object.keys(now).length===8;
+}
 
 const packCopy=m=>{const o=[];for(let i=0;i<m.length;i++){if(m[i]===null)continue;let j=i;while(j<m.length&&m[j]!==null)j++;o.push([i,hex(m.slice(i,j))]);i=j}return o};
 const openCopy=c=>{const m=Array(EE).fill(null);for(const[a,h]of c)for(let i=0;i<h.length/2;i++)m[a+i]=parseInt(h.substr(i*2,2),16);return m};
@@ -294,12 +304,7 @@ async function restore(info,b,diff,exact,tick){
     let i=0,w=0;for(const a of list){tick('exact',i++,list.length);const d=await cat.peek(a);if(!d)throw new Fault('quiet');if(d[0]!==m[a]||d[1]!==m[a+1]){if(!await cat.poke(a,[m[a],m[a+1]]))left.push('settings memory at '+a.toString(16));w++}}
     log(`Exact copy: ${w} of ${list.length} places were different and have been written`);
   }else if(info.main==='01-14'){                       // the twelve span menus, kept properly
-    const want=k=>{const v=b.menus[three(k)];return k&&/^0[0-9]$/.test(v||'')?+v:null};
-    if(diff.menus.some(([k])=>k>=128&&k<=150&&!(k&1))){
-      const now={};for(const a of[0x18a,0x18c,0x18e,0x1a0]){const d=await cat.peek(a);if(d){now[a]=d[0];now[a+1]=d[1]}}
-      const next={...now};for(const[a,h,l]of SPANS){if(!(a in now))continue;const x=want(h),y=want(l);next[a]=(x===null?now[a]&0xf0:x<<4)|(y===null?now[a]&15:y)}
-      for(const a of[0x18a,0x18c,0x18e,0x1a0])if(a in now&&(next[a]!==now[a]||next[a+1]!==now[a+1]))await cat.poke(a,[next[a],next[a+1]]);
-    }
+    if(diff.menus.some(([k])=>isSpan(k)))await keepSpans(cat,k=>b.menus[three(k)]);
   }
   const menus=pairs(b.menus).filter(([k])=>!diff.odd.some(o=>o[0]===+k)).map(([k,v])=>[+k,v]).sort((a,c)=>LAST.indexOf(a[0])-LAST.indexOf(c[0]));
   const mem=pairs(b.memories),key=pairs(b.keyer),n=menus.length+mem.length+key.length;let i=0,did=0;
@@ -320,6 +325,57 @@ function memoriesCsv(b){
   for(const[k,v]of pairs(b.memories))rows.push([chan(+k),mhz(v),MODES[v[15]],+v.slice(8,13),v[13]==='1'?'on':'off',v[14]==='1'?'on':'off',['off','encode and decode','encode'][v[17]]||v[17],['simplex','plus','minus'][v[20]]||v[20]]);
   return rows.map(r=>r.join(',')).join('\r\n')+'\r\n';
 }
+
+/* ================================================================ menu definitions: what each menu's values mean
+   STOCK (src/menus.json) describes Yaesu's MAIN 01-14. Other firmware can bring its own file in the same form. Nothing here is trusted
+   blindly: a menu whose value doesn't fit its definition is shown as the radio sends it, and every write is read back. */
+function openDefs(text){
+  const no=()=>{throw new Fault('This is not a menu definitions file, or it has a mistake in it.')};let d;try{d=JSON.parse(text)}catch{no()}
+  if(d?.kind!=='rfBurner menus')no();if(d.format!==1)throw new Fault('These definitions were made for a newer version of this app.');
+  const str=(s,n)=>typeof s==='string'&&s.length<=n,obj=o=>o&&typeof o==='object'&&!Array.isArray(o),value=s=>str(s,16)&&/^[ -:<-~]+$/.test(s),list=l=>obj(l)&&Object.keys(l).length>0&&Object.entries(l).every(([v,t])=>value(v)&&str(t,60));
+  if(!str(d.name,60)||!Array.isArray(d.main)||!d.main.every(v=>/^\d\d-\d\d$/.test(v))||!obj(d.menus)||(d.lists!==undefined&&!(obj(d.lists)&&Object.values(d.lists).every(list))))no();
+  for(const[k,m]of Object.entries(d.menus)){
+    if(!/^\d{3}$/.test(k)||k==='000'||!obj(m)||!str(m.group,30)||!str(m.name,40)||(m.default!==undefined&&!value(m.default))||(m.note!==undefined&&!str(m.note,200)))no();
+    if(typeof m.list==='string'){if(!Object.hasOwn(d.lists||{},m.list))no();m.list=d.lists[m.list]}
+    const kinds=['list','range','text'].filter(x=>m[x]!==undefined);if(kinds.length>1)no();          // none at all is fine: that menu is edited raw
+    if(m.list&&!list(m.list))no();
+    if(m.range&&!(Array.isArray(m.range)&&m.range.length===3&&m.range.every(Number.isInteger)&&m.range[0]<=m.range[1]&&m.range[2]>0&&Number.isInteger(m.digits)&&m.digits>0&&m.digits<9&&(m.signed||m.range[0]>=0)&&(m.unit===undefined||str(m.unit,12))))no();
+    if(m.text!==undefined&&!(Number.isInteger(m.text)&&m.text>0&&m.text<=16))no();
+  }
+  return d;
+}
+const encode=(m,x)=>m.signed?(x<0?'-':'+')+String(Math.abs(x)).padStart(m.digits-1,'0'):String(x).padStart(m.digits,'0');
+/* What a value means under a definition, or null if it doesn't fit. */
+function meaning(m,v){
+  if(!m||typeof v!=='string')return null;
+  if(m.list)return Object.hasOwn(m.list,v)?m.list[v]:null;
+  if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode(m,x)===v.replace(/^-(0+)$/,'+$1')?x+(m.unit?' '+m.unit:''):null}
+  if(m.text)return v.length===m.text?v.trimEnd()||'(empty)':null;
+  return null;
+}
+/* Every menu the radio has, including any past the last one that is defined. */
+async function readMenus(info,defs,tick){
+  const top=Math.max(MENUS.length,...Object.keys(defs.menus).map(Number)),o={};let n=1;
+  for(;n<=top;n++){tick('menus',n-1,top);const v=await info.cat.menu(n);if(v!==null)o[n]=v}
+  for(;n<1000;n++){const v=await info.cat.menu(n);if(v===null)break;o[n]=v}
+  if(!Object.keys(o).length)throw new Fault('few');
+  log(`Menus: ${Object.keys(o).length} read, described by ${defs.name}`);return o;
+}
+/* Writes the changes, [menu, value before, new value], and says which ones the radio took. */
+async function writeMenus(info,changes,stock,tick){
+  const{cat}=info,did=[],left=[],spans=changes.filter(c=>isSpan(c[0]));let i=0,forgets=[];
+  for(const[n,was,v]of[...changes].sort((a,b)=>LAST.indexOf(a[0])-LAST.indexOf(b[0]))){
+    tick('write',i++,changes.length);if(!/^[ -:<-~]{1,16}$/.test(v))throw new Error('value not allowed');
+    let ok;try{ok=await cat.setMenu(n,v)}catch(e){if(!LAST.includes(n)||e.kind!=='quiet')throw Object.assign(e,{did});ok=null}     // changing the cable settings can end the conversation
+    log(`Menu ${three(n)}: ${was} to ${v}: ${ok?'done':ok===null?'the radio stopped answering, as it can after this menu':'refused'}`);
+    if(ok===false)left.push([n,was,v]);else did.push([n,was,v]);if(ok===null)break}
+  const now=spans.filter(c=>did.some(d=>d[0]===c[0]));
+  if(now.length){let ok=false;                         // only on the firmware whose settings memory is known, and only if it looks as expected
+    if(stock&&info.main==='01-14'&&await spansFit(cat)){const v={};for(const[n,,x]of now)v[n]=x;ok=await keepSpans(cat,k=>v[k])}
+    if(!ok)forgets=now.map(c=>c[0]);log('Scope spans: '+(ok?'stored where the radio keeps them':'the radio will forget these when it is turned off'))}
+  return{did,left,forgets};
+}
+async function spansFit(cat){for(const[a,h,l]of SPANS){const d=await cat.peek(a&~1);if(!d)return false;const b=d[a&1];if((h&&(b>>4<2||b>>4>7))||(l&&((b&15)<2||(b&15)>7)))return false}return true}
 
 /* ================================================================ hidden settings (MAIN 01-14)
    Found in Yaesu's firmware and checked by running it. Two bytes at address 6 hold the transmit range, region and power version. */

@@ -32,7 +32,8 @@ const PART={
     pic:()=>`${hold(key('NOTCH','hold'),key('CONT','hold','APF'))}<div><p>and press</p>${key('POWER','pw tap')}</div>`,
     foot:'',cells:168}};
 const PARTS=['main','dsp','tft'];
-const S={step:'file',sub:'',files:{},bad:[],info:undefined,port:null,baud:0,practice:false,plan:new Set,queue:[],qi:-1,backup:null,written:{},note:'',good:'',now:'',fault:null,saved:null,shelf:[],book:null,tab:'menus',only:true,diff:null,exact:'none',result:null,job:null,via:PHONE&&'usb' in navigator?'usb':'serial',hid:null,want:null,first:null};
+const S={step:'file',sub:'',files:{},bad:[],info:undefined,port:null,baud:0,practice:false,plan:new Set,queue:[],qi:-1,backup:null,written:{},note:'',good:'',now:'',fault:null,saved:null,shelf:[],book:null,tab:'menus',only:true,diff:null,exact:'none',result:null,job:null,via:PHONE&&'usb' in navigator?'usb':'serial',hid:null,want:null,first:null,menus:null,mset:{},mdefs:null,mraw:false,mfind:'',mgroup:'',monly:false,mdone:null};
+const TOOLS=['settings','hidden','menus'];               // screens that stand apart from the update
 let busy=false,running=false;
 const memo_=(k,v)=>{try{if(v===undefined)return localStorage.getItem('rfburner-'+k);v===null?localStorage.removeItem('rfburner-'+k):localStorage.setItem('rfburner-'+k,v)}catch{return null}};   // small things this browser remembers
 let shown=memo_('hidden')==='1';                // are the hidden settings visible?
@@ -54,7 +55,7 @@ function rail(){
   const it=[['Firmware',have.length?have.map(p=>PART[p].name).join(', '):'Not chosen yet',S.step==='file'||S.step==='resume'?'now':have.length?'ok':''],['Radio',i?'Answered'+(i.main?`, MAIN ${i.main}`:''):i===null?'Check skipped':'Not checked yet',S.step==='radio'?'now':i!==undefined?'ok':'']];
   if(S.queue.length)S.queue.forEach((q,k)=>it.push([LABEL[q],PART[q]?(k<S.qi?`Now ${S.files[q].version}`:`${i?.[q]&&i[q]!==S.files[q].version?i[q]+' to ':''}${S.files[q].version}`):q==='backup'&&S.backup?'Saved':k<S.qi?'Done':'',k<S.qi||(k===S.qi&&S.sub==='end')?'ok':k===S.qi?'now':'']));
   else it.push(['Update',S.plan.size?PARTS.filter(p=>S.plan.has(p)).map(p=>PART[p].name).join(', '):'Nothing chosen yet',S.step==='plan'?'now':''],['Final check','','']);
-  if(S.step==='settings'||S.step==='hidden')it.forEach(x=>x[2]==='now'&&(x[2]=''));
+  if(TOOLS.includes(S.step))it.forEach(x=>x[2]==='now'&&(x[2]=''));
   document.querySelector('.rail').classList.toggle('long',it.length>5);$('path').innerHTML=it.map(([t,s,c])=>`<li class="${c}"${c==='now'?' aria-current="step"':''}><b>${t}</b><span>${esc(s)}</span></li>`).join('');
 }
 function draw(html,bad){
@@ -64,7 +65,7 @@ function draw(html,bad){
   document.title=(h?.textContent||'')+' · rfBurner';
   $('btn-hidden').hidden=!shown;for(const e of document.querySelectorAll('[data-hidden]'))e.hidden=!shown;
   awake.check();awake.show();
-  $('btn-practice').hidden=S.practice||S.queue.length>0;for(const b of['btn-practice','btn-leave','btn-settings','btn-hidden'])$(b).disabled=busy;
+  $('btn-practice').hidden=S.practice||S.queue.length>0;for(const b of['btn-practice','btn-leave','btn-menus','btn-settings','btn-hidden'])$(b).disabled=busy;
 }
 const head=(h,lead)=>`<div><h2>${h}</h2>${lead?`<p class="lead">${lead}</p>`:''}</div>`;
 const btn=(a,t,c='go',x='')=>`<button class="${c}" data-do="${a}" ${x}>${t}</button>`;
@@ -356,9 +357,70 @@ Object.assign(tools,{
   awith(b){S.abook=b;S.doing='';return hid(async i=>{if(i.main!=='01-14'&&!S.practice)throw new Fault('old');S.now='';go('hidden','','align');S.adiff=await compareAlign(i.cat,b,ticker())},()=>go('hidden','','align-diff'))},
   aput(){return hid(async i=>{S.now='';S.doing='Putting the alignment back';go('hidden','','align');await restoreAlign(i.cat,S.adiff,ticker())},()=>go('hidden',{h:'The alignment is back',b:'Each value was read back from the radio. Turn it off with its POWER key, then on again.'},'said'))}
 });
-function openHidden(){if(busy||S.now)return;if(S.step!=='settings'&&S.step!=='hidden')holdPlace();S.hid=null;go('hidden')}
+function openHidden(){if(busy||S.now)return;if(!TOOLS.includes(S.step))holdPlace();S.hid=null;go('hidden')}
 const holdPlace=()=>{S.back=S.queue.length&&!['file','radio','plan'].includes(S.step)?'queue':S.step;S.held={note:S.step==='fault'?'':S.note,sub:S.sub};if(S.back==='fault')S.back='queue'};
-function openHub(){if(busy||S.now)return;if(S.step!=='settings'&&S.step!=='hidden')holdPlace();S.book=null;go('settings')}
+function openHub(){if(busy||S.now)return;if(!TOOLS.includes(S.step))holdPlace();S.book=null;go('settings')}
+
+/* ---------------------------------------------------------------- menu settings */
+/* The definitions in use: the ones the user opened, if they are for this MAIN version or for any, or else Yaesu's. */
+const defs=()=>{const d=S.mdefs,v=S.info?.main;return d&&(!d.main.length||!v||d.main.includes(v))?d:STOCK};
+const sure=()=>defs()!==STOCK||S.info?.main==='01-14';
+/* A menu's definition, if it can be relied on for the value the radio gave. The ones marked "moved" had other values before 01-14. */
+const defOf=n=>{const m=defs().menus[three(n)];return m&&!(m.moved&&!sure())&&meaning(m,S.menus[n])!==null?m:null};
+const nameOf=n=>{const m=defs().menus[three(n)];return m?`${m.group}: ${m.name}`:'Not described'};
+const told=(n,v)=>{const m=defOf(n),t=m&&meaning(m,v);return t===null||!m?v:t};
+const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b));
+const changes=()=>Object.entries(S.mset).map(([n,v])=>[+n,S.menus[n],v]).sort((a,b)=>a[0]-b[0]);
+function field(n){
+  const m=S.mraw?null:defOf(n),v=S.mset[n]??S.menus[n],a=`data-menu="${n}" aria-label="${three(n)} ${esc(nameOf(n))}"`;
+  if(m?.list)return`<select ${a}>${Object.entries(m.list).sort((x,y)=>x[0]-y[0]||0).map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}${Object.hasOwn(m.list,v)?'':`<option value="${esc(v)}" selected>${esc(v)}</option>`}</select>`;
+  if(m?.range&&/^[+-]?\d+$/.test(v))return`<input type="number" ${a} min="${m.range[0]}" max="${m.range[1]}" step="${m.range[2]}" value="${+v}" required><small>${m.range[0]} to ${m.range[1]}${m.unit?' '+esc(m.unit):''}${m.range[2]>1?`, in steps of ${m.range[2]}`:''}</small>`;
+  if(m?.text)return`<input type="text" ${a} maxlength="${m.text}" value="${esc(v.trimEnd())}" spellcheck="false" autocomplete="off">`;
+  return`<input type="text" class="raw" ${a} maxlength="16" value="${esc(v)}" spellcheck="false" autocomplete="off"><small>Raw value${v.length?`, ${plural(S.menus[n].length,'character')}`:''}${meaning(defs().menus[three(n)],v)!==null&&defOf(n)?`: ${esc(told(n,v))}`:''}</small>`;
+}
+const menuRow=n=>{const m=defOf(n),d=m?.default,v=S.mset[n]??S.menus[n],ch=S.mset[n]!==undefined;
+  return`<tr id="m${n}" class="${ch?'ch':''}"><td class="w"><b>${three(n)} ${esc(defs().menus[three(n)]?.name||'Not described')}</b><small>${esc(defs().menus[three(n)]?.group||'')}${m?.note?`${m.group?'. ':''}${esc(m.note)}`:''}</small></td><td class="f">${field(n)}</td><td>${ch?`<button type="button" data-do="mundo" data-k="${n}">Keep ${esc(told(n,S.menus[n]))}</button>`:d!==undefined&&!same(m,v,d)?`<button type="button" data-do="mfact" data-k="${n}">Factory: ${esc(told(n,d))}</button>`:d!==undefined?'<small>Factory value</small>':''}</td></tr>`};
+function menuRows(){
+  const words=S.mfind.toLowerCase().split(/\s+/).filter(Boolean);
+  const r=Object.keys(S.menus).map(Number).filter(n=>{const m=defOf(n),g=defs().menus[three(n)];
+    if(S.mgroup&&(g?.group||'Not described')!==S.mgroup)return false;
+    if(S.monly&&S.mset[n]===undefined&&(!m||m.default===undefined||same(m,S.menus[n],m.default)))return false;
+    const t=`${three(n)} ${nameOf(n)} ${told(n,S.mset[n]??S.menus[n])} ${m?.note||''}`.toLowerCase();return words.every(w=>t.includes(w))});
+  return r.length?`<table class="menus"><thead><tr><th>Menu</th><th>Setting</th><th></th></tr></thead><tbody>${r.map(menuRow).join('')}</tbody></table>`:'<p>No menu matches.</p>'}
+function menuButton(){const b=view.querySelector('[data-do=mreview]'),n=Object.keys(S.mset).length;if(!b)return;const bad=view.querySelector('.menus :invalid');b.disabled=!n||!!bad;b.textContent=bad?'Fix the marked value first':n?`Look over ${plural(n,'change')}`:'No changes yet'}
+function setMenuTo(n,v,redraw=true){const m=defOf(n);if(same(m,v,S.menus[n]))delete S.mset[n];else S.mset[n]=v;const r=$('m'+n);if(r&&redraw)r.outerHTML=menuRow(n);menuButton()}
+screens.menus=function(){
+  if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
+  if(S.sub==='read')return draw(head('Reading the menus','Nothing on the radio is changed. Leave it on.')+bars(['menus','Menus'])+'<p class="small" id="left"></p>');
+  if(S.sub==='write')return draw(head('Changing the menus','Leave the radio on.')+bars(['write','Changes']));
+  if(S.sub==='trouble')return draw(head(S.note.h)+notice(S.note.b)+acts(btn('mread','Read the radio'),btn('other4','Choose another adapter','alt'),S.menus&&btn('menus','Back to the list','alt'),btn('leave','Back','alt')));
+  if(S.sub==='review'){const c=changes();return draw(head(`Write ${plural(c.length,'change')}?`,'Each one is read back from the radio afterwards.')+
+    `<div class="mid" style="align-items:stretch"><div class="sheet" tabindex="0" aria-label="Changes"><table><thead><tr><th>Menu</th><th>Now</th><th>New</th></tr></thead><tbody>${c.map(([n,a,b])=>`<tr><td class="w">${three(n)} ${esc(nameOf(n))}</td><td>${esc(told(n,a))}</td><td><b>${esc(told(n,b))}</b></td></tr>`).join('')}</tbody></table></div></div>`+
+    `<div style="display:grid;gap:14px">${c.some(x=>LAST.includes(x[0]))?'<p class="small">Menus 039 to 041 control this cable connection. They are written last. If the app can’t reach the radio afterwards, set them back on the radio by hand.</p>':''}${acts(btn('mwrite','Write to the radio'),btn('menus','Back to the list','alt'))}</div>`)}
+  if(S.sub==='done'){const{did,left,forgets}=S.mdone,f=forgets.length?`<p>The radio will forget ${forgets.length===1?'menu '+three(forgets[0]):'menus '+forgets.map(three).join(', ')} when it is turned off. To make it remember, change any menu on the radio itself before turning it off.</p>`:'';
+    return draw(head(left.length?(did.length?'Some changes were not accepted':'The radio refused the change'):`${plural(did.length,'change')} written`,left.length?'The radio kept its old value for these:':'Each one was read back from the radio.')+`<div class="mid">${left.length||f?`<div class="msg">${left.length?`<ul>${left.slice(0,14).map(([n,a,b])=>`<li>${three(n)} ${esc(nameOf(n))}: ${esc(told(n,b))}. It is still ${esc(told(n,a))}.</li>`).join('')}${left.length>14?`<li>and ${left.length-14} more, listed in the activity log</li>`:''}</ul>`:''}${f}</div>`:chip('Menus','Written')}</div>`+acts(btn('menus','Back to the list'),did.length&&btn('mback',`Undo ${did.length===1?'this change':'these changes'}`,'alt'),btn('leave','Done','alt')))}
+  const d=S.mdefs,use=defs();
+  if(!S.menus)return draw(head('Menu settings','Change the radio’s menus from here. Turn the radio on as usual, and the app will read how they are set.')+`<div class="mid"><div style="display:grid;gap:18px;width:100%;max-width:760px">${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:''}${wire('')}${d?`<p class="small">Using the menu definitions “${esc(d.name)}”${d.main.length?` for MAIN ${esc(d.main.join(', '))}`:''}. <button class="link" data-do="mforget">Stop using them</button></p>`:''}</div></div>`+acts(btn('mread','Read the radio'),btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));
+  const all=Object.keys(S.menus).map(Number),odd=all.filter(n=>!defOf(n)).length,groups=[...new Set(all.map(n=>use.menus[three(n)]?.group||'Not described'))],v=S.info?.main;
+  const say=[S.note&&esc(S.note),d&&use===STOCK&&`Your definitions “${esc(d.name)}” are for MAIN ${esc(d.main.join(', '))}, so they are not being used.`,use!==STOCK&&`Using the menu definitions “${esc(d.name)}”.`,!sure()&&`These names and values were checked on MAIN 01-14. This radio ${v?`has ${esc(v)}`:'didn’t say which version it has'}, so some could be wrong.`,odd&&!S.mraw&&`${plural(odd,'menu')} can’t be matched to a known meaning, so ${odd===1?'it shows a raw value':'they show raw values'}.`].filter(Boolean).join(' ');
+  draw(head('Menu settings',say)+`<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs filter"><input type="search" id="mfind" placeholder="Search" aria-label="Search the menus" value="${esc(S.mfind)}"><select id="mgroup" aria-label="Group"><option value="">All groups</option>${groups.map(g=>`<option ${g===S.mgroup?'selected':''}>${esc(g)}</option>`).join('')}</select><label><input type="checkbox" id="monly" ${S.monly?'checked':''}>Only what is not at factory</label><label><input type="checkbox" id="mraw" ${S.mraw?'checked':''}>Raw values</label></div><div class="sheet" tabindex="0" id="msheet" aria-label="Menus">${menuRows()}</div></div></div>`+
+    acts(btn('mreview','No changes yet','go','disabled'),btn('mread','Read again','alt'),d?btn('mforget','Stop using these definitions','alt'):btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));menuButton()};
+async function menuWork(sub,work,after){
+  if(!S.port&&!await getPort())return;S.now='Looking for the radio';go('menus');
+  const n=await guard(()=>withRadio(async i=>{S.now='';go('menus','',sub);await work(i,ticker())}));S.now='';
+  if(n)return go('menus',{...n,b:n.b+(sub==='write'?'<p>Some changes may already be written. Read the radio to see how it is set now.</p>':'')},'trouble');await after?.();
+}
+Object.assign(tools,{
+  menus(){go('menus')},other4(){S.port=null;return getPort(true).then(ok=>ok&&tools.mread())},
+  mread(){let m;return menuWork('read',async(i,t)=>{m=await readMenus(i,defs(),t)},()=>{const n=Object.keys(S.mset).length;S.menus=m;S.mset={};go('menus',n?'The list was read again, so your unwritten changes are gone.':'')})},
+  mreview(){return go('menus','','review')},mundo(b){const n=b.dataset.k;setMenuTo(n,S.menus[n]);view.querySelector(`[data-menu="${n}"]`)?.focus()},
+  mfact(b){const n=b.dataset.k;setMenuTo(n,defOf(n).default);view.querySelector(`[data-menu="${n}"]`)?.focus()},
+  mwrite(){const c=changes();let r;return menuWork('write',async(i,t)=>{r=await writeMenus(i,c,defs()===STOCK,t)},()=>{for(const[n,,v]of r.did)S.menus[n]=v;S.mset={};S.mdone=r;go('menus','','done')})},
+  mback(){S.mset=Object.fromEntries(S.mdone.did.map(([n,a])=>[n,a]));go('menus','','review')},
+  mdefs(){$('pickbook').value='';$('pickbook').onpicked=async t=>{try{const d=openDefs(t);S.mdefs=d;S.mset={};await keep('menus',t);log(`Menu definitions: ${d.name}, ${Object.keys(d.menus).length} menus`);go('menus')}catch(e){go('menus',e instanceof Fault?e.message:'This file could not be read.')}};$('pickbook').click()},
+  async mforget(){S.mdefs=null;S.mset={};await forget('menus');log('Back to the built-in menu definitions');go('menus')}
+});
+function openMenus(){if(busy||S.now)return;if(!TOOLS.includes(S.step))holdPlace();go('menus')}
 
 /* ---------------------------------------------------------------- buttons */
 const doing={...tools,write,
@@ -392,14 +454,17 @@ view.addEventListener('change',e=>{const t=e.target;
   if(t.form?.classList.contains('hid')){const w=S.want,y=$('hsheet').scrollTop,q=`[name=${t.name}][value="${t.value}"]`;
     if(t.name==='range')w.word=w.word&~0x18|+t.value;if(t.name==='region')w.word=w.word&~7|+t.value;if(t.name==='power')w.word=w.word&~0x60|+t.value;if(t.name==='sw')w.sw[+t.value]=t.checked;
     screens.hidden();$('hsheet').scrollTop=y;view.querySelector(q).focus({preventScroll:true})}
+  if(t.dataset.menu){const n=t.dataset.menu,m=S.mraw?null:defOf(n);if(!t.checkValidity()||(!m&&!/^[ -:<-~]{1,16}$/.test(t.value))||(m?.text&&!/^[ -:<-}]*$/.test(t.value))){t.setCustomValidity(t.validationMessage||'The radio can’t store this.');t.reportValidity();return menuButton()}
+    setMenuTo(n,m?.range?encode(m,+t.value):m?.text?t.value.padEnd(m.text):t.value);const x=view.querySelector(`[data-menu="${n}"]`);if(document.activeElement===document.body)x?.focus({preventScroll:true})}
+  if(['mgroup','monly','mraw'].includes(t.id)){if(t.id==='mgroup')S.mgroup=t.value;else S[t.id]=t.checked;$('msheet').innerHTML=menuRows();$('msheet').scrollTop=0;menuButton()}
   if(t.id==='only'){S.only=t.checked;screens.settings();$('only').focus()}});
 async function practice(on){
-  if(busy)return;S.practice=on;$('fail').checked=false;Object.assign(S,{port:null,baud:0,info:undefined,now:'',queue:[],qi:-1,backup:null,written:{},result:null,book:null,hid:null,first:null,files:{},bad:[],plan:new Set,back:null});
+  if(busy)return;S.practice=on;$('fail').checked=false;Object.assign(S,{port:null,baud:0,info:undefined,now:'',queue:[],qi:-1,backup:null,written:{},result:null,book:null,hid:null,first:null,menus:null,mset:{},mdone:null,files:{},bad:[],plan:new Set,back:null});
   S.shelf=on?[]:await recall('backups')||[];log(on?'Practice mode on':'Practice mode off');go(CAN||on?'file':'browser');
 }
-$('btn-practice').onclick=()=>practice(true);$('btn-leave').onclick=()=>practice(false);$('btn-settings').onclick=()=>CAN||S.practice?openHub():0;$('btn-hidden').onclick=()=>CAN||S.practice?openHidden():0;
+$('btn-practice').onclick=()=>practice(true);$('btn-leave').onclick=()=>practice(false);$('btn-menus').onclick=()=>CAN||S.practice?openMenus():0;$('btn-settings').onclick=()=>CAN||S.practice?openHub():0;$('btn-hidden').onclick=()=>CAN||S.practice?openHidden():0;
 $('show-hidden').checked=shown;$('show-hidden').onchange=e=>{shown=e.target.checked;memo_('hidden',shown?'1':'0');if(busy)return rail();if(!shown&&S.step==='hidden'){doing.leave();return}const f=S.step==='gate'?null:S.step;if(f==='hidden'||!f)return;$('btn-hidden').hidden=!shown;for(const x of document.querySelectorAll('[data-hidden]'))x.hidden=!shown;if(S.queue.length&&!S.now&&!S.sub&&(now()==='reset'||PART[now()])&&!['fault','write','trouble'].includes(S.step))step(S.note)};
-view.addEventListener('input',e=>{if(e.target.id!=='oath')return;const v=e.target.value.replace(/\s+/g,' ').replace(/^ | $/g,(m,i)=>i?m:''),i=[...OATH].findIndex((c,k)=>v[k]!==c),ok=v.trimEnd()===OATH;
+view.addEventListener('input',e=>{if(e.target.dataset.menu)e.target.setCustomValidity('');if(e.target.id==='mfind'){S.mfind=e.target.value;$('msheet').innerHTML=menuRows();$('msheet').scrollTop=0;menuButton()}if(e.target.id!=='oath')return;const v=e.target.value.replace(/\s+/g,' ').replace(/^ | $/g,(m,i)=>i?m:''),i=[...OATH].findIndex((c,k)=>v[k]!==c),ok=v.trimEnd()===OATH;
   view.querySelectorAll('.oath i').forEach((x,k)=>x.className=k<v.length?(v[k]===OATH[k]&&(i<0||k<i)?'yes':'no'):'');view.querySelector('.go').disabled=!ok;$('oath-hint').textContent=ok||i<0||i>=v.length?'':'That doesn’t match. Capital letters and the exclamation mark count.'});
 view.addEventListener('keydown',e=>{if(e.target.id==='oath'&&e.key==='Enter'&&!view.querySelector('.go').disabled)view.querySelector('.go').click()});
 for(const t of['paste','drop'])view.addEventListener(t,e=>{if(e.target.id==='oath'){e.preventDefault();$('oath-hint').textContent='Please type it yourself.'}});
@@ -418,6 +483,6 @@ for(const t of['dragenter','dragover','dragleave','drop'])addEventListener(t,asy
   else if(S.step==='settings'&&!S.book&&!S.sub)try{S.book=await openBackup(await f.text(),S.practice);S.fresh=false;go('settings')}catch(x){go('settings',x instanceof Fault?x.message:'This file could not be read.')}});
 addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
 log('Started. '+navigator.userAgent);
-async function begin(){const[s,b,j]=[await recall('files'),await recall('backups'),await recall('job')];S.saved=s&&Object.keys(s).length?s:null;S.shelf=b||[];
+async function begin(){const[s,b,j,m]=[await recall('files'),await recall('backups'),await recall('job'),await recall('menus')];if(m)try{S.mdefs=openDefs(m)}catch(e){log('Saved menu definitions: '+e.message)}S.saved=s&&Object.keys(s).length?s:null;S.shelf=b||[];
   const q=j?.queue?.[j.qi];if(CAN&&j?.began&&(PART[q]||q==='reset'||q==='restore')){S.job=j;go('resume')}else go(CAN?'file':'browser')}
 if(memo_('agreed'))begin();else go('gate');

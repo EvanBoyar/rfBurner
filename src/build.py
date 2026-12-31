@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Puts everything in src/ into one file, index.html. Needs only Python 3."""
-import base64, pathlib
+import base64, json, pathlib
 
 src = pathlib.Path(__file__).resolve().parent
 read = lambda name: (src / name).read_text(encoding="utf-8").rstrip()
@@ -15,6 +15,7 @@ for family, stem, weights in (("Barlow", "barlow", (500, 600)),
 
 page = read("page.html") + "\n"
 page = page.replace("/*STYLE*/", read("style.css").replace("/*FONTS*/", fonts) + "\n")
+page = page.replace("/*MENUS*/", "const STOCK_TEXT=" + json.dumps(json.dumps(json.loads(read("menus.json")), ensure_ascii=False, separators=(",", ":")), ensure_ascii=False).replace("</", "<\\/") + ";")
 for mark, name in (("/*CORE*/", "core.js"), ("/*USB*/", "usb.js"), ("/*PRACTICE*/", "practice.js"), ("/*UI*/", "ui.js")):
     page = page.replace(mark, read(name))
 

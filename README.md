@@ -11,6 +11,7 @@ rfBurner has not been tried on a real radio yet. It has only been run against si
 ## What it does
 
 - **Updates MAIN, DSP and TFT.** Drop in Yaesu's zip. The app checks each part, reads which versions the radio has, and ticks what is out of date.
+- **Changes the menus.** Read all 196 menus into a list you can search, change as many as you like, and write them at once. Each one is read back, and you can undo them.
 - **Saves and restores settings.** A MAIN update resets the radio, so the app saves the menus, memories and keyer messages first and puts them back afterwards. You can also make and compare backups at any time.
 - **Picks up after an interruption.** If an update is cut off, reopen the page and carry on.
 - **Practice mode.** Try every step without a radio.
@@ -65,6 +66,37 @@ Yaesu's firmware has settings that its manual leaves out. Turn on **Show hidden 
 | Restart into | Version screen, display test, DSP or TFT update mode, full reset, or alignment mode. |
 | Factory alignment | Compares the radio's alignment with a backup, and can put it back. |
 
+## Changing the menus
+
+**Menu settings** knows what every value means on Yaesu's MAIN 01-14. The definitions in `src/menus.json` came from running that firmware's own menu code in an emulator with every possible value, and were then compared with Yaesu's operating manual and CAT manual. Where they disagree, the firmware is followed:
+
+| Menu | CAT manual | MAIN 01-14 |
+| --- | --- | --- |
+| 097 RTTY SHIFT | Counts from 1 | Counts from 0 |
+| 098 RTTY MARK FREQ | Counts from 1 | Counts from 0 |
+| 124 SCOPE MODE | 2 is FIX, 3 is FIX-WF | 2 is CENTER-WF2, 3 is FIX, 4 is FIX-WF, 5 is FIX-WF2 |
+| 185 FFT DISPLAY MODE | 2 is SPECTRUM-WF | 2 is WATER FALL2, 3 is SPECTRUM-WF, 4 is SPECTRUM-WF2 |
+
+On any other MAIN version, 124 and 185 are shown as raw values.
+
+### Other firmware
+
+A menu whose value doesn't fit its definition is shown as the plain value the radio sends, and can still be changed. Menus past 196 are found and shown the same way. The app only accepts a change once the radio reads back the new value.
+
+To give other firmware proper names and values, choose **Open menu definitions** and open a file like `src/menus.json`. `main` lists the MAIN versions it is for; leave it empty to use it with any. Each menu has a `group`, a `name`, and one of these:
+
+- `"list": {"0": "OFF", "1": "ON"}`, or the name of a list under `lists`
+- `"range": [20, 4000, 20], "digits": 4`, for lowest, highest and step, with optional `"signed": true` and `"unit"`
+- `"text": 12`, for text of that length
+
+`default` and `note` are optional. This makes a file from a MAIN firmware image, and says what is different from Yaesu's:
+
+```
+python3 tools/menus.py firmware.SFL menus.json --compare src/menus.json
+```
+
+It finds the menu tables by the code around them, so they can move. If the firmware is built too differently it stops and says so, and the file has to be written by hand.
+
 ## If an update fails
 
 - **MAIN:** write it again. The processor's built-in loader can't be erased, so update mode still works when the radio won't turn on.
@@ -86,7 +118,9 @@ It needs Python 3 and nothing else.
 | `src/core.js` | File checks, serial link, update protocols, backups, hidden settings |
 | `src/usb.js` | FTDI and Silicon Labs adapters over WebUSB |
 | `src/practice.js` | The practice radio |
+| `src/menus.json` | What each menu's values mean on MAIN 01-14 |
 | `src/ui.js` | Screens and buttons |
 | `src/page.html`, `src/style.css` | Page and styles |
+| `tools/menus.py`, `tools/h8.py` | Make menu definitions from a firmware file |
 
 The Barlow typeface in `src/fonts` is under the SIL Open Font License 1.1. See `src/fonts/OFL.txt`.

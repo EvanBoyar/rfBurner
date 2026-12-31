@@ -11,6 +11,7 @@
   <h1>rfBurner<span>For the Yaesu FTDX1200</span></h1>
   <ol class="path" id="path"></ol>
   <div class="tools">
+    <button id="btn-menus">Menu settings</button>
     <button id="btn-settings">Settings backup</button>
     <button id="btn-hidden" hidden>Hidden settings</button>
     <button id="btn-keys">Power-on key combinations</button>
@@ -62,6 +63,10 @@
   <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP or TFT without the radio answering first.</p>
   <h3>Faster backups</h3>
   <p>Set menu 039 CAT RATE to 38400 and turn the radio off and on. A full backup then takes a minute or two.</p>
+  <h3>Changing menus</h3>
+  <p>Menu settings reads every menu into a list you can search. Change as many as you like, look them over, then write them all at once. Each one is read back from the radio.</p>
+  <h3>Using other firmware</h3>
+  <p>The app knows what the values mean on Yaesu's MAIN 01-14. A menu that doesn't fit is shown as the plain value the radio sends, and you can still change it. If your firmware comes with a menu definitions file, open it under Menu settings. The project's README says how to make one.</p>
   <h3>What a backup holds</h3>
   <p>All 196 menus, the memories, and the five keyer messages. On MAIN 01-14 it also holds a byte-for-byte copy of the settings memory, including the factory alignment. The alignment is never written back unless you ask for that under Hidden settings.</p>
   <h3>What the app can't do</h3>
@@ -71,7 +76,9 @@
 <script>
 'use strict';
 {
+/*MENUS*/
 /*CORE*/
+const STOCK=openDefs(STOCK_TEXT);
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const PHONE=/Android/.test(navigator.userAgent), LINUX=!PHONE&&/Linux/.test(navigator.userAgent), CAN='serial' in navigator||(PHONE&&'usb' in navigator);
 const OATH='I understand that I might brick my radio!';
