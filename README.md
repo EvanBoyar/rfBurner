@@ -11,7 +11,7 @@ rfBurner has not been tried on a real radio yet. It has only been run against si
 ## What it does
 
 - **Updates MAIN, DSP and TFT.** Drop in Yaesu's zip. The app checks each part, reads which versions the radio has, and ticks what is out of date.
-- **Changes the menus.** Read all 196 menus into a list you can search, change as many as you like, and write them at once. Each one is read back, and you can undo them.
+- **Changes the settings.** Read all 196 menus and the front panel controls into a list you can search, change as many as you like, and write them at once. Each one is read back, and you can undo them.
 - **Saves and restores settings.** A MAIN update resets the radio, so the app saves the menus, memories and keyer messages first and puts them back afterwards. You can also make and compare backups at any time.
 - **Picks up after an interruption.** If an update is cut off, reopen the page and carry on.
 - **Practice mode.** Try every step without a radio.
@@ -68,7 +68,7 @@ Yaesu's firmware has settings that its manual leaves out. Turn on **Show hidden 
 
 ## Changing the menus
 
-**Menu settings** knows what every value means on Yaesu's MAIN 01-14. The definitions in `src/menus.json` came from running that firmware's own menu code in an emulator with every possible value, and were then compared with Yaesu's operating manual and CAT manual. Where they disagree, the firmware is followed:
+**Radio settings** knows what every value means on Yaesu's MAIN 01-14. The definitions in `src/menus.json` came from running that firmware's own menu code in an emulator with every possible value, and were then compared with Yaesu's operating manual and CAT manual. Where they disagree, the firmware is followed:
 
 | Menu | CAT manual | MAIN 01-14 |
 | --- | --- | --- |
@@ -78,6 +78,17 @@ Yaesu's firmware has settings that its manual leaves out. Turn on **Show hidden 
 | 185 FFT DISPLAY MODE | 2 is SPECTRUM-WF | 2 is WATER FALL2, 3 is SPECTRUM-WF, 4 is SPECTRUM-WF2 |
 
 On any other MAIN version, 124 and 185 are shown as raw values.
+
+### Front panel controls
+
+The same list has the controls that aren't menus: keyer, power, gains, filters, VFOs, mode, band, memory buttons and so on. They are described in `src/panel.js` and were checked against MAIN 01-14's own command code. Some work only in certain modes, and the list says so. The keyer switch, for example, works only in CW, and the radio always reports it as off in other modes.
+
+| Command | CAT manual | MAIN 01-14 |
+| --- | --- | --- |
+| PR, speech processor and mic equalizer | 1 is off, 2 is on | 0 is off, 1 is on |
+| MS, meter | 2 is not listed | 2 is PO |
+
+Whatever can transmit is marked. MOX, transmit by CAT, tuning, VOX and sending messages are hidden, and blocked, until **Show controls that transmit** is turned on. It is off each time the app opens. MOX and transmit by CAT stop when you press Stop, leave the page, or after 30 seconds, and the app checks that the radio stopped. Break-in is always shown, marked **Can transmit**.
 
 ### Other firmware
 
@@ -89,7 +100,7 @@ To give other firmware proper names and values, choose **Open menu definitions**
 - `"range": [20, 4000, 20], "digits": 4`, for lowest, highest and step, with optional `"signed": true` and `"unit"`
 - `"text": 12`, for text of that length
 
-`default` and `note` are optional. This makes a file from a MAIN firmware image, and says what is different from Yaesu's:
+`default`, `note` and `find` (extra search words) are optional. This makes a file from a MAIN firmware image, and says what is different from Yaesu's:
 
 ```
 python3 tools/menus.py firmware.SFL menus.json --compare src/menus.json
@@ -119,6 +130,7 @@ It needs Python 3 and nothing else.
 | `src/usb.js` | FTDI and Silicon Labs adapters over WebUSB |
 | `src/practice.js` | The practice radio |
 | `src/menus.json` | What each menu's values mean on MAIN 01-14 |
+| `src/panel.js` | The front panel controls, and what may be sent for them |
 | `src/ui.js` | Screens and buttons |
 | `src/page.html`, `src/style.css` | Page and styles |
 | `tools/menus.py`, `tools/h8.py` | Make menu definitions from a firmware file |

@@ -141,11 +141,12 @@ class Link{
 const RADIOS={'0460':'FTDX3000','0462':'FTDX3000','0310':'FT-950','0251':'FT-2000','0362':'FTDX5000','0570':'FT-991','0670':'FT-991A','0650':'FT-891','0681':'FTDX101D','0682':'FTDX101MP','0761':'FTDX10','0800':'FT-710'};
 const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 /* The only commands this app may ever send to a running radio. None of them can key the transmitter.
+   The front panel controls (panel.js) have a list of their own, and what can transmit needs cat.tx, which only the switch in Menu settings sets.
    JP, ZZ, DT, SPR and SPW are not in Yaesu's manual. */
 const ALLOWED=/^(;|ID;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
 class Cat{
   constructor(link){this.link=link}
-  put(s){if(!ALLOWED.test(s))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
+  put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p)))))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
   async line(ms=900){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59)return s}}
   async sync(){                                        // after any doubt: clear the line and make sure the radio is listening
     for(let i=0;i<4;i++){await sleep(120);this.link.q.length=0;await this.put(';');await sleep(120);this.link.q.length=0;await this.put('ID;');if(/^ID058[0-3];$/.test(await this.line()||''))return}
@@ -335,7 +336,7 @@ function openDefs(text){
   const str=(s,n)=>typeof s==='string'&&s.length<=n,obj=o=>o&&typeof o==='object'&&!Array.isArray(o),value=s=>str(s,16)&&/^[ -:<-~]+$/.test(s),list=l=>obj(l)&&Object.keys(l).length>0&&Object.entries(l).every(([v,t])=>value(v)&&str(t,60));
   if(!str(d.name,60)||!Array.isArray(d.main)||!d.main.every(v=>/^\d\d-\d\d$/.test(v))||!obj(d.menus)||(d.lists!==undefined&&!(obj(d.lists)&&Object.values(d.lists).every(list))))no();
   for(const[k,m]of Object.entries(d.menus)){
-    if(!/^\d{3}$/.test(k)||k==='000'||!obj(m)||!str(m.group,30)||!str(m.name,40)||(m.default!==undefined&&!value(m.default))||(m.note!==undefined&&!str(m.note,200)))no();
+    if(!/^\d{3}$/.test(k)||k==='000'||!obj(m)||!str(m.group,30)||!str(m.name,40)||(m.default!==undefined&&!value(m.default))||(m.note!==undefined&&!str(m.note,200))||(m.find!==undefined&&!str(m.find,200)))no();
     if(typeof m.list==='string'){if(!Object.hasOwn(d.lists||{},m.list))no();m.list=d.lists[m.list]}
     const kinds=['list','range','text'].filter(x=>m[x]!==undefined);if(kinds.length>1)no();          // none at all is fine: that menu is edited raw
     if(m.list&&!list(m.list))no();
@@ -344,12 +345,13 @@ function openDefs(text){
   }
   return d;
 }
-const encode=(m,x)=>m.signed?(x<0?'-':'+')+String(Math.abs(x)).padStart(m.digits-1,'0'):String(x).padStart(m.digits,'0');
+const encode=(m,x)=>m.scale?encode({...m,scale:0},Math.round(x/m.scale)):m.signed?(x<0?'-':'+')+String(Math.abs(x)).padStart(m.digits-1,'0'):String(x).padStart(m.digits,'0');
 /* What a value means under a definition, or null if it doesn't fit. */
 function meaning(m,v){
   if(!m||typeof v!=='string')return null;
   if(m.list)return Object.hasOwn(m.list,v)?m.list[v]:null;
-  if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode(m,x)===v.replace(/^-(0+)$/,'+$1')?x+(m.unit?' '+m.unit:''):null}
+  if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode({...m,scale:0},x)===v.replace(/^-(0+)$/,'+$1')?x*(m.scale||1)+(m.unit?' '+m.unit:''):null}
+  if(m.msg)return plain(v)||'(empty)';
   if(m.text)return v.length===m.text?v.trimEnd()||'(empty)':null;
   return null;
 }

@@ -134,11 +134,11 @@ def main():
             for k in ks: menus[k]["list"] = name
     out = {"kind": "rfBurner menus", "format": 1, "name": f"MAIN {version}" if version else "Custom", "main": [version] if version else [], "lists": lists, "menus": menus}
     if ref:                                         # keep hand-written notes, and say what is different
-        full = lambda d, m: {**{k: v for k, v in m.items() if k not in ("note", "moved")}, **({"list": d["lists"].get(m["list"])} if isinstance(m.get("list"), str) else {})}
+        full = lambda d, m: {**{k: v for k, v in m.items() if k not in ("note", "moved", "find")}, **({"list": d["lists"].get(m["list"])} if isinstance(m.get("list"), str) else {})}
         same = 0
         for k, m in menus.items():
             q = ref["menus"].get(k)
-            if q and full(ref, q) == full(out, m): same += 1; m.update({x: q[x] for x in ("note", "moved") if x in q})
+            if q and full(ref, q) == full(out, m): same += 1; m.update({x: q[x] for x in ("note", "moved", "find") if x in q})
             else: print("Different:", k, m["name"])
         print(f"{same} menus are the same as in the other file")
     rows = ",\n".join(f'  "{k}": {json.dumps(m, ensure_ascii=False)}' for k, m in menus.items())

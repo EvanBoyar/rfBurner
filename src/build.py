@@ -16,7 +16,7 @@ for family, stem, weights in (("Barlow", "barlow", (500, 600)),
 page = read("page.html") + "\n"
 page = page.replace("/*STYLE*/", read("style.css").replace("/*FONTS*/", fonts) + "\n")
 page = page.replace("/*MENUS*/", "const STOCK_TEXT=" + json.dumps(json.dumps(json.loads(read("menus.json")), ensure_ascii=False, separators=(",", ":")), ensure_ascii=False).replace("</", "<\\/") + ";")
-for mark, name in (("/*CORE*/", "core.js"), ("/*USB*/", "usb.js"), ("/*PRACTICE*/", "practice.js"), ("/*UI*/", "ui.js")):
+for mark, name in (("/*CORE*/", "core.js"), ("/*PANEL*/", "panel.js"), ("/*USB*/", "usb.js"), ("/*PRACTICE*/", "practice.js"), ("/*UI*/", "ui.js")):
     page = page.replace(mark, read(name))
 
 (src.parent / "index.html").write_text(page, encoding="utf-8")

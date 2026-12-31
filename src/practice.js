@@ -1,6 +1,6 @@
 /* ================================================================ practice radio */
 class PracticePort{
-  constructor(fail){Object.assign(this,{fail,quick:true,mode:'on',v:{main:'01-10',dsp:'05-54',tft:'01-06'},vfo:'07000000+000000100000'});this.menus=[...FACTORY];this.menus[4]='FTDX1200    ';this.mem={};this.keys=['','CQ CQ DE K1ABC K}','599}','}','DE FTDX1200 K}','R 5NN K}'];this.mem[1]='07000000+000000110000';
+  constructor(fail){Object.assign(this,{fail,quick:true,mode:'on',v:{main:'01-10',dsp:'05-54',tft:'01-06'},vfo:'07000000+000000100000'});this.pan={KR:'0',KS:'020',BI:'0',KP:'40',SD:'0200',CS:'0',PC:'050',MG:'050',PR0:'0',PR1:'0',PL:'050',ML0:'001',ML1:'050',VG:'050',VD:'0300',VX:'0',AC:'000',TS:'0',AG0:'060',RG0:'255',SQ0:'000',GT0:'5',PA0:'1',RA0:'0',NA0:'0',SH0:'00',IS0:'+0000',RF0:'5',NB0:'0',NL0:'050',NR0:'0',RL0:'05',BC0:'0',BP00:'000',BP01:'150',CO00:'00',CO01:'15',CO02:'25',CT0:'0',CN0:'12',OS0:'0',MD0:'2',FA:'14250000',FB:'07150000',VS:'0',FR:'0',RT:'0',XT:'0',SC:'0',MC:'001',DA:'000108',LK:'4',FS:'4',SF:'4',MS:'2',AI:'0',MX:'0',TX:'0'};this.an='1';this.ft='0';this.clar='+0000';this.menus=[...FACTORY];this.menus[4]='FTDX1200    ';this.mem={};this.keys=['','CQ CQ DE K1ABC K}','599}','}','DE FTDX1200 K}','R 5NN K}'];this.mem[1]='07000000+000000110000';
     for(const[n,v]of[[1,'0300'],[17,'075'],[56,'06'],[110,'08'],[128,'02'],[181,'035']])this.menus[n-1]=v;
     for(const[c,v]of[[1,'07074000+0000008'],[2,'14074000+000000C'],[3,'03573000+000000C'],[4,'07185000+0000001'],[5,'14300000+0000002'],[6,'10136000+000000C'],[7,'50125000+0000002'],[8,'29600000+0000004'],[100,'07000000+0000001'],[101,'07300000+0000001']])this.mem[c]=v+(c===8?'12002':'10000');
     this.ee=new Uint8Array(0x46ca).map((_,i)=>i*7+(i>>8));this.ee.set([0xa5,0x5a,0,0x60],4);this.live=0x60;for(let i=0;i<16;i++)this.ee[0x23e0+i]=0;for(const a of[0x1cd,0x197,0x1a9])this.ee[a]=0;for(const[a,h,l]of SPANS)this.ee[a]=(h?+this.menus[h-1]:0)<<4|(l?+this.menus[l-1]:0)}
@@ -19,7 +19,20 @@ class PracticePort{
     if(c==='EX'&&n>0&&n<197){if(s.length===5)return s+this.menus[n-1];if(meaning(STOCK.menus[three(n)],s.slice(5))===null)return'?';this.menus[n-1]=s.slice(5);return''}
     if(c==='MR'&&n>0&&n<118)return this.mem[n]?s+this.mem[n]:'?';if(c==='MW'){this.mem[n]=s.slice(5,21)+'1'+s.slice(22);return''}
     if(c==='KM'){if(s.length===3)return s+this.keys[+s[2]];this.keys[+s[2]]=s.slice(3);return''}
-    if(c==='IF')return'IF001'+this.vfo;if(/^(RT|XT|VM)/.test(s))return'';return s?'?':'';
+    if(this.baud&&s!=='IF'&&s!=='RT0'&&s!=='XT0'){const r=this.panel(s);if(r!==null)return r}
+    if(c==='IF')return'IF001'+this.vfo.slice(0,8)+this.clar+this.vfo.slice(13);if(/^(RT|XT|VM)/.test(s))return'';return s?'?':'';
+  }
+  /* Front panel controls, refused in the same modes as on the radio. */
+  panel(s){
+    const p=this.pan,cw='37'.includes(p.MD0);
+    if(s==='AN0')return`AN0${this.an}0`;if(/^AN0[12]$/.test(s)){this.an=s[3];return''}if(s==='FT')return'FT'+this.ft;if(/^FT[23]$/.test(s)){this.ft=String(s[2]-2);return''}
+    if(s==='RC'){this.clar='+0000';return''}if(/^R[UD]\d{4}$/.test(s)){this.clar=(s[1]==='D'?'-':'+')+s.slice(2);return''}
+    if(s==='SV'){[p.FA,p.FB]=[p.FB,p.FA];return''}if(s==='AB'){p.FB=p.FA;return''}if(s==='BA'){p.FA=p.FB;return''}if(/^BS\d\d$/.test(s)){p.FA=['01810000','03750000','','07150000','10120000','14250000','18130000','21300000','24950000','28500000','50125000','15000000'][+s.slice(2)];return''}
+    if(s==='AC002'||/^(CH[01]|B[UD]0|E[UD]\d{3}|UP|DN|EK|QS|QI|QR|MA|AM|PS0)$/.test(s)||(cw&&/^KY[1-9A]$/.test(s)))return'';if(/^(RO|EN|EM|VF|LM|PB|ZI|KY)/.test(s))return'?';
+    const k=Object.keys(p).filter(k=>s.startsWith(k)).sort((a,b)=>b.length-a.length)[0];if(!k)return null;
+    const d=PAN[k],v=s.slice(k.length);if(!v)return s+(k==='KR'&&!cw?'0':p[k]);
+    if(v.length!==p[k].length||d?.modes&&!d.modes.includes(p.MD0)||(k==='CO00'&&v==='02'&&!cw))return'?';
+    p[k]=v;if(k==='RF0'&&v==='0')p.RF0='5';if(k==='GT0'&&v==='4')p.GT0='5';if(k==='MX'||k==='TX')this.air=(this.air||[]).concat(s);return'';
   }
   reset(){this.menus=[...FACTORY];this.menus[4]='FTDX1200    ';this.mem={1:'07000000+000000110000'};this.keys=['','}','}','}','DE FTDX1200 K}','R 5NN K}']}
   rx_dsp(b){if(b.length===1&&b[0]===7)this.say([6],150);else{this.got++;this.say([this.fail()&&this.got===70?21:6],this.got%64===1?700:40)}}
