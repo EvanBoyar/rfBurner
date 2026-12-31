@@ -202,6 +202,7 @@ class Cat{
     return false;
   }
 }
+const clockText=v=>v.replace(/^(..)(..)(..)$/,'$1:$2:$3');
 const isSpan=n=>n>=128&&n<=150&&!(n&1);
 const three=n=>String(n).padStart(3,'0');
 const raw=(name,d)=>{const s=name+String.fromCharCode(...d);return s+String.fromCharCode([...s].reduce((a,c)=>a+c.charCodeAt(0),0)&255)+';'};
@@ -374,6 +375,7 @@ function meaning(m,v){
   if(!m||typeof v!=='string')return null;
   if(m.list)return Object.hasOwn(m.list,v)?m.list[v]:null;
   if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode({...m,scale:0},x)===v.replace(/^-(0+)$/,'+$1')?x*(m.scale||1)+(m.unit?' '+m.unit:''):null}
+  if(m.clock)return clockText(v);
   if(m.msg)return(m.fe?v.trimEnd():plain(v))||'(empty)';
   if(m.text)return v.length===m.text?v.trimEnd()||'(empty)':null;
   return null;
@@ -431,7 +433,15 @@ async function writeHidden(info,was,want){
   return n;
 }
 async function restart(info,n){await info.cat.sync();await info.cat.put('ZZPE12000'+n+';');const a=await info.cat.line(700);if(a==='?;')throw new Fault('old');log('Hidden: restart '+n)}
-async function setClock(info,utc){const d=new Date(),p=utc?[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()]:[d.getHours(),d.getMinutes(),d.getSeconds()],t=p.map(two).join('');info.cat.link.q.length=0;await info.cat.put('DT1'+t+';');if(await info.cat.line(400)==='?;')throw new Fault('old');log('Hidden: clock set to '+t+(utc?' UTC':' local time'))}
+/* to is 'local', 'utc', or hhmmss. Returns what the radio says afterwards. */
+async function setClock(info,to){
+  const{cat}=info,auto=to==='local'||to==='utc';cat.panel=true;if(auto)await sleep(1000-Date.now()%1000);        // start on a whole second
+  const d=new Date(),t=!auto?to:(to==='utc'?[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()]:[d.getHours(),d.getMinutes(),d.getSeconds()]).map(two).join('');
+  cat.link.q.length=0;await cat.put('DT1'+t+';');if(await cat.line(400)==='?;')throw new Fault('old');
+  const a=await cat.ask('DT1;',/^DT1\d{6};$/),now=a&&a.slice(3,9),secs=s=>+s.slice(0,2)*3600+ +s.slice(2,4)*60+ +s.slice(4);
+  if(!now||(secs(now)-secs(t)+86400)%86400>5)throw new Fault('kept');
+  log(`Clock: set to ${t}${to==='utc'?' UTC':auto?' local time':''}, and the radio says ${now}`);return now;
+}
 /* Factory alignment. Only written back when the user asks for exactly that. */
 async function compareAlign(cat,b,tick){const m=openCopy(b.copy),d=[];for(let a=ALIGN[0];a<ALIGN[1];a+=2){tick('align',a-ALIGN[0],ALIGN[1]-ALIGN[0]);const x=await cat.peek(a);if(!x)throw new Fault('old');if(m[a]===null||m[a+1]===null)throw new Fault('few');if(x[0]!==m[a]||x[1]!==m[a+1])d.push([a,[m[a],m[a+1]],(x[0]!==m[a])+(x[1]!==m[a+1])])}return d}
 async function restoreAlign(cat,d,tick){let i=0;for(const[a,v]of d){tick('align',i++,d.length);if(!await cat.poke(a,v,ALIGN))throw new Fault('kept')}log(`Alignment: ${d.length} places put back`)}

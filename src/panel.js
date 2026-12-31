@@ -78,6 +78,7 @@ const PANEL=[
  // controls and display
  {id:'DA1',g:'Controls and display',n:'LED brightness',list:{'01':'1','02':'2'},get:'DA',rx:/^DA00(\d\d)\d\d;$/,set:(v,a)=>['DA00'+v+a.slice(6,8)],note:'Same as menu 009',find:'dimmer light'},
  {id:'DA2',g:'Controls and display',n:'Screen brightness',list:seq(0,15,i=>[dd(i),String(i)]),get:'DA',rx:/^DA00\d\d(\d\d);$/,set:(v,a)=>['DA00'+a.slice(4,6)+v],note:'Same as menu 010',find:'dimmer tft display'},
+ {id:'DT',g:'Controls and display',n:'Clock',clock:1,get:'DT1',rx:/^DT1(\d{6});$/,note:'To see it on the radio, turn on “Clock on the display” in Hidden settings',find:'time utc zulu local date set'},
  {id:'LK',g:'Controls and display',n:'Dial lock',list:{4:'OFF',5:'VFO-A',6:'VFO-B',7:'VFO-A and B'}},
  {id:'FS',g:'Controls and display',n:'Fast tuning',list:{4:'OFF',5:'VFO-A',6:'VFO-B',7:'VFO-A and B'},find:'step'},
  {id:'SF',g:'Controls and display',n:'Sub-dial function',list:{1:'MHz',2:'Memory group',3:'Memory channel',4:'VFO-B',5:'Clarifier',7:'µTune'},find:'knob'},
@@ -104,7 +105,7 @@ const PANEL=[
 const PAN=Object.fromEntries(PANEL.map(p=>[p.id,p]));
 const isPanel=k=>Object.hasOwn(PAN,k);
 /* A second, separate list of what may be sent, so a mistake above can't send anything else. */
-const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI0?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
+const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI0?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|DT1(\d{6})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
 const PANEL_TX=/^(BI1|VX1|MX1|TX1|AC002|KY[1-9A]|PB0[1-5]|EN[01][1-5])$/;                       // only while the switch for them is on
 
 /* A control's definition as it is now: some lists depend on other settings. */

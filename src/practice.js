@@ -16,7 +16,7 @@ class PracticePort{
     if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a.endsWith('\xfe')?a:a+';',9)}}}
   cat(s){
     const c=s.slice(0,2),n=+s.slice(2,5),h=v=>v.toString(16).toUpperCase().padStart(4,'0');
-    if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^(ZZPE|DT1)/.test(s))return'';
+    if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^DT1/.test(s)){const day=864e5,n=Date.now()%day;if(s.length===3)return s+new Date((n+(this.off||0))%day).toISOString().slice(11,19).replaceAll(':','');if(!/^DT1([01]\d|2[0-3])[0-5]\d[0-5]\d$/.test(s))return'?';this.off=((+s.slice(3,5)*3600+ +s.slice(5,7)*60+ +s.slice(7))*1000-n+2*day)%day;return''}if(/^ZZPE/.test(s))return'';
     if(s==='ID')return'ID0583';if(s==='VERAH058H')return`VER MV${this.v.main} DSP${this.v.dsp} TFT${this.v.tft} L00-00`;
     if(c==='EX'&&n>0&&n<197){if(s.length===5)return s+this.menus[n-1];if(meaning(STOCK.menus[three(n)],s.slice(5))===null)return'?';this.menus[n-1]=s.slice(5);return''}
     if(c==='MR'&&n>0&&n<118)return this.mem[n]?s+this.mem[n]:'?';if(c==='MW'){this.mem[n]=s.slice(5,21)+'1'+s.slice(22);return''}

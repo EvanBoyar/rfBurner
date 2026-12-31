@@ -153,6 +153,7 @@ h1 span{display:block;font:500 15px/1.4 Barlow,Arial,sans-serif;color:var(--dim)
 .menus button{min-height:36px;padding:4px 12px;border:1.5px solid var(--rule);border-radius:6px;background:none;color:inherit;font-weight:500;font-size:15px;max-width:230px;white-space:normal;text-align:left}.menus button:hover{border-color:var(--ink)}.menus .ch td{background:var(--soft)}.menus .ch td:first-child{box-shadow:inset 5px 0 var(--node)}.menus .ch select,.menus .ch input{border-color:var(--node);font-weight:600}
 .menus .air{font-style:normal;font-size:13px;font-weight:600;background:var(--red);color:#fff;border-radius:4px;padding:2px 7px;margin-left:6px;white-space:nowrap}.menus .air.can{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px var(--red)}
 .kept{margin:0;padding:14px 16px}
+.menus .f .read{margin:0 0 6px}.menus .pair input{width:auto;flex:1 1 0;min-width:0}
 .menus .pair{display:flex;gap:6px}.menus .pair select{width:auto;flex:1 1 0;min-width:0}.menus .act{min-height:40px;border-color:var(--dim);white-space:nowrap}.menus .act+.act,.menus .act+.pair{margin-top:6px}.menus .f{min-width:242px}.menus .f>.act{display:block;width:100%;max-width:none;text-align:center}
 .acts .stop{background:var(--red);color:#fff;min-width:260px;min-height:84px;font-size:30px}
 .link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
@@ -453,6 +454,7 @@ class Cat{
     return false;
   }
 }
+const clockText=v=>v.replace(/^(..)(..)(..)$/,'$1:$2:$3');
 const isSpan=n=>n>=128&&n<=150&&!(n&1);
 const three=n=>String(n).padStart(3,'0');
 const raw=(name,d)=>{const s=name+String.fromCharCode(...d);return s+String.fromCharCode([...s].reduce((a,c)=>a+c.charCodeAt(0),0)&255)+';'};
@@ -625,6 +627,7 @@ function meaning(m,v){
   if(!m||typeof v!=='string')return null;
   if(m.list)return Object.hasOwn(m.list,v)?m.list[v]:null;
   if(m.range){const x=/^[+-]?\d+$/.test(v)?+v:NaN,[lo,hi,by]=m.range;return x>=lo&&x<=hi&&(x-lo)%by===0&&encode({...m,scale:0},x)===v.replace(/^-(0+)$/,'+$1')?x*(m.scale||1)+(m.unit?' '+m.unit:''):null}
+  if(m.clock)return clockText(v);
   if(m.msg)return(m.fe?v.trimEnd():plain(v))||'(empty)';
   if(m.text)return v.length===m.text?v.trimEnd()||'(empty)':null;
   return null;
@@ -682,7 +685,15 @@ async function writeHidden(info,was,want){
   return n;
 }
 async function restart(info,n){await info.cat.sync();await info.cat.put('ZZPE12000'+n+';');const a=await info.cat.line(700);if(a==='?;')throw new Fault('old');log('Hidden: restart '+n)}
-async function setClock(info,utc){const d=new Date(),p=utc?[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()]:[d.getHours(),d.getMinutes(),d.getSeconds()],t=p.map(two).join('');info.cat.link.q.length=0;await info.cat.put('DT1'+t+';');if(await info.cat.line(400)==='?;')throw new Fault('old');log('Hidden: clock set to '+t+(utc?' UTC':' local time'))}
+/* to is 'local', 'utc', or hhmmss. Returns what the radio says afterwards. */
+async function setClock(info,to){
+  const{cat}=info,auto=to==='local'||to==='utc';cat.panel=true;if(auto)await sleep(1000-Date.now()%1000);        // start on a whole second
+  const d=new Date(),t=!auto?to:(to==='utc'?[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()]:[d.getHours(),d.getMinutes(),d.getSeconds()]).map(two).join('');
+  cat.link.q.length=0;await cat.put('DT1'+t+';');if(await cat.line(400)==='?;')throw new Fault('old');
+  const a=await cat.ask('DT1;',/^DT1\d{6};$/),now=a&&a.slice(3,9),secs=s=>+s.slice(0,2)*3600+ +s.slice(2,4)*60+ +s.slice(4);
+  if(!now||(secs(now)-secs(t)+86400)%86400>5)throw new Fault('kept');
+  log(`Clock: set to ${t}${to==='utc'?' UTC':auto?' local time':''}, and the radio says ${now}`);return now;
+}
 /* Factory alignment. Only written back when the user asks for exactly that. */
 async function compareAlign(cat,b,tick){const m=openCopy(b.copy),d=[];for(let a=ALIGN[0];a<ALIGN[1];a+=2){tick('align',a-ALIGN[0],ALIGN[1]-ALIGN[0]);const x=await cat.peek(a);if(!x)throw new Fault('old');if(m[a]===null||m[a+1]===null)throw new Fault('few');if(x[0]!==m[a]||x[1]!==m[a+1])d.push([a,[m[a],m[a+1]],(x[0]!==m[a])+(x[1]!==m[a+1])])}return d}
 async function restoreAlign(cat,d,tick){let i=0;for(const[a,v]of d){tick('align',i++,d.length);if(!await cat.poke(a,v,ALIGN))throw new Fault('kept')}log(`Alignment: ${d.length} places put back`)}
@@ -885,6 +896,7 @@ const PANEL=[
  // controls and display
  {id:'DA1',g:'Controls and display',n:'LED brightness',list:{'01':'1','02':'2'},get:'DA',rx:/^DA00(\d\d)\d\d;$/,set:(v,a)=>['DA00'+v+a.slice(6,8)],note:'Same as menu 009',find:'dimmer light'},
  {id:'DA2',g:'Controls and display',n:'Screen brightness',list:seq(0,15,i=>[dd(i),String(i)]),get:'DA',rx:/^DA00\d\d(\d\d);$/,set:(v,a)=>['DA00'+a.slice(4,6)+v],note:'Same as menu 010',find:'dimmer tft display'},
+ {id:'DT',g:'Controls and display',n:'Clock',clock:1,get:'DT1',rx:/^DT1(\d{6});$/,note:'To see it on the radio, turn on “Clock on the display” in Hidden settings',find:'time utc zulu local date set'},
  {id:'LK',g:'Controls and display',n:'Dial lock',list:{4:'OFF',5:'VFO-A',6:'VFO-B',7:'VFO-A and B'}},
  {id:'FS',g:'Controls and display',n:'Fast tuning',list:{4:'OFF',5:'VFO-A',6:'VFO-B',7:'VFO-A and B'},find:'step'},
  {id:'SF',g:'Controls and display',n:'Sub-dial function',list:{1:'MHz',2:'Memory group',3:'Memory channel',4:'VFO-B',5:'Clarifier',7:'µTune'},find:'knob'},
@@ -911,7 +923,7 @@ const PANEL=[
 const PAN=Object.fromEntries(PANEL.map(p=>[p.id,p]));
 const isPanel=k=>Object.hasOwn(PAN,k);
 /* A second, separate list of what may be sent, so a mistake above can't send anything else. */
-const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI0?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
+const PANEL_OK=/^(KR[01]?|KS(\d{3})?|BI0?|SD(\d{4})?|KP(\d\d)?|CS[01]?|ZI|PC(\d{3})?|MG(\d{3})?|PR[01][01]?|PL(\d{3})?|ML[01](\d{3})?|VG(\d{3})?|VD(\d{4})?|AC(00[01])?|AN0[12]?|TS[01]?|(AG|RG|SQ|NL)0(\d{3})?|(GT|RF|PA|RA|NB|NR|BC|NA|CT|OS)0\d?|SH0(\d\d)?|IS0([+-]\d{4})?|RL0(\d\d)?|BP0[01](\d{3})?|CO0[0-2](\d\d)?|VF0([012][+-]\d)?|CN0(\d\d)?|MD0[1-9A-D]?|F[AB](\d{8})?|VS[01]?|FT[23]?|FR[0145]?|QS|RT[01]?|XT[01]?|IF|RC|R[UD]\d{4}|SC[012]?|BS\d\d|B[UD]0|SV|AB|BA|MC(\d{3})?|VM|MA|CH[01]|QI|QR|AM|DA(00\d{4})?|DT1(\d{6})?|LK[4-7]?|FS[4-7]?|SF[1-57]?|MS[0-5]?|E[UD][014567]\d\d|UP|DN|EK|AI[01]?|PS0|RO[0-4]?|KM[1-5][ -:<-_}]{0,50}|EM[01][1-5][ -:<-~]{0,50}|LM0[0-5]|VX0?|MX0?|TX0?|PB00)$/;
 const PANEL_TX=/^(BI1|VX1|MX1|TX1|AC002|KY[1-9A]|PB0[1-5]|EN[01][1-5])$/;                       // only while the switch for them is on
 
 /* A control's definition as it is now: some lists depend on other settings. */
@@ -1032,7 +1044,7 @@ class PracticePort{
     if(x===59){const a=this.cat(this.txt.slice(0,-1));this.txt='';if(a)this.say(a.endsWith('\xfe')?a:a+';',9)}}}
   cat(s){
     const c=s.slice(0,2),n=+s.slice(2,5),h=v=>v.toString(16).toUpperCase().padStart(4,'0');
-    if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^(ZZPE|DT1)/.test(s))return'';
+    if(s==='JP1200')return s+h(this.live)+h(this.live^0xffff);if(/^ZZPE1200[12]$/.test(s))this.reset();if(/^DT1/.test(s)){const day=864e5,n=Date.now()%day;if(s.length===3)return s+new Date((n+(this.off||0))%day).toISOString().slice(11,19).replaceAll(':','');if(!/^DT1([01]\d|2[0-3])[0-5]\d[0-5]\d$/.test(s))return'?';this.off=((+s.slice(3,5)*3600+ +s.slice(5,7)*60+ +s.slice(7))*1000-n+2*day)%day;return''}if(/^ZZPE/.test(s))return'';
     if(s==='ID')return'ID0583';if(s==='VERAH058H')return`VER MV${this.v.main} DSP${this.v.dsp} TFT${this.v.tft} L00-00`;
     if(c==='EX'&&n>0&&n<197){if(s.length===5)return s+this.menus[n-1];if(meaning(STOCK.menus[three(n)],s.slice(5))===null)return'?';this.menus[n-1]=s.slice(5);return''}
     if(c==='MR'&&n>0&&n<118)return this.mem[n]?s+this.mem[n]:'?';if(c==='MW'){this.mem[n]=s.slice(5,21)+'1'+s.slice(22);return''}
@@ -1235,7 +1247,7 @@ const screens={
       <fieldset><legend>Transmit range</legend>${RANGES.map(([v,t,d])=>opt('range',v,v===rg,t,d)).join('')}<p>This lifts the radio’s limit, not your license’s. A full reset sets it back to normal.</p></fieldset>
       <fieldset><legend>Region</legend><div class="cols">${REGIONS.map(([t,d],i)=>opt('region',i,i===re,t,d)).join('')}</div><p>The region also sets the 5 MHz memories, but only at the next full reset.</p></fieldset>
       <fieldset><legend>Power version</legend><div class="cols">${POWERS.map(([v,t])=>opt('power',v,v===pw,t)).join('')}</div><p>Yaesu built versions of this radio for different license classes. Choosing more power than yours was built for can damage it.</p></fieldset>
-      <fieldset><legend>Switches</legend>${SWITCHES.map(([a,t,d])=>`<label class="opt"><input type="checkbox" name="sw" value="${a}" ${w.sw[a]?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}<div class="line"><button type="button" data-do="clock" data-k="0">Set the clock to local time</button><button type="button" data-do="clock" data-k="1">Set the clock to UTC</button></div></fieldset>
+      <fieldset><legend>Switches</legend>${SWITCHES.map(([a,t,d],i)=>`<label class="opt"><input type="checkbox" name="sw" value="${a}" ${w.sw[a]?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>${i?'':'<div class="line"><button type="button" data-do="clock" data-k="local">Set the clock to local time</button><button type="button" data-do="clock" data-k="utc">Set the clock to UTC</button></div>'}`).join('')}</fieldset>
       <fieldset><legend>Restart the radio into</legend>${RESTARTS.map(([n,t,d])=>`<div class="act"><button type="button" data-do="restart1" data-k="${n}">${t}</button><small>${d}</small></div>`).join('')}</fieldset>
       <fieldset><legend>Factory alignment</legend><div class="act"><button type="button" data-do="acheck">Compare with a backup</button><small>Puts the alignment back from a full backup of this same radio.</small></div></fieldset></form></div></div>`+
       acts(btn('hwrite',ch?`Write ${plural(ch,'change')}`:'No changes yet','go',ch?'':'disabled'),first!==undefined&&(first^w.word)&0x7f&&btn('hfirst','Choose the original transmit settings','alt'),btn('leave','Back','alt')))}
@@ -1423,7 +1435,7 @@ Object.assign(tools,{
   hidden(){go('hidden')},hread(){return hid(reread,()=>go('hidden'))},other3(){S.port=null;return getPort(true).then(ok=>ok&&tools.hread())},
   hwrite(){return hid(async i=>{await writeHidden(i,S.hid,S.want);await reread(i)},()=>go('hidden',{h:'Written and read back',b:S.hid.live!==S.hid.word?'Turn the radio off with its POWER key, then on again. The new transmit settings start then.':'The radio is already using it.'},'said'),'Writing')},
   hfirst(){S.want.word=S.hid.word&~0x7f|S.first.word&0x7f;go('hidden')},
-  clock(b){const utc=b.dataset.k==='1';return hid(i=>setClock(i,utc),()=>go('hidden',{h:'The clock is set',b:`It now shows ${utc?'UTC':'local time'}. Turn on “Clock on the display” to see it.`},'said'),'Setting the clock')},
+  clock(b){const utc=b.dataset.k==='utc';return hid(i=>setClock(i,b.dataset.k),()=>go('hidden',{h:'The clock is set',b:`It now shows ${utc?'UTC':'local time'}. Turn on “Clock on the display” to see it.`},'said'),'Setting the clock')},
   restart1(b){S.ask=+b.dataset.k;return RESTARTS.find(x=>x[0]===S.ask)[3]?go('hidden','','sure'):tools.dorestart()},
   dorestart(){const n=S.ask,t=RESTARTS.find(x=>x[0]===n);return hid(i=>restart(i,n),()=>{S.hid=null;go('hidden',{h:t[1],b:{5:'The radio should be restarting and showing its versions.',4:'The radio should be restarting into its display test. Turn it off with POWER when you are done.',6:'The radio should now be waiting for DSP firmware, with only the left MEM light on, in green. Go back and write it, or turn the radio off to leave.',7:'The radio should now be waiting for TFT firmware, with only the right VFO-A light on, in red. Go back and write it, or turn the radio off to leave.',1:'The radio should be restarting with factory settings.',2:'The radio should be restarting with factory settings and its original region.',0:'The radio should be restarting in alignment mode. Turn it off with POWER to leave.'}[n]},'said')},'Restarting the radio')},
   acheck(){const b=S.shelf.filter(b=>b.copy&&!!b.practice===S.practice);return b.length?tools.awith(b[0]):tools.afile()},
@@ -1456,6 +1468,7 @@ const keysNow=()=>[...(S.mtx?[...PANEL.filter(air),...PANEL.filter(p=>!air(p))]:
 function field(k){
   const m=S.mraw&&!isPanel(k)?null:defOf(k),v=S.mset[k]??S.menus[k],a=`data-menu="${k}" aria-label="${code(k)}${esc(nameOf(k))}"`;
   if(isPanel(k)&&idle(k))return`<small>${esc(idle(k))}</small>`;
+  if(m?.clock){const d=new Date();return`<small class="read">${esc(clockText(v))} when last read</small><button type="button" class="act" data-do="mclock" data-k="local">Set to local time</button><button type="button" class="act" data-do="mclock" data-k="utc">Set to UTC</button><div class="pair"><input type="time" id="aDT" step="1" aria-label="Time to set" value="${two(d.getHours())}:${two(d.getMinutes())}:00"><button type="button" class="act" data-do="mclock" data-k="typed">Set</button></div>`}
   if(m?.does||m?.hold){const e=Object.entries(m.does||{});return Object.entries(m.hold||{}).map(([c,t])=>`<button type="button" class="act" data-do="mask" data-k="${k}" data-c="${esc(c)}">${esc(t)}</button>`).join('')+
     (e.length===1?`<button type="button" class="act" data-do="mask" data-k="${k}" data-c="${esc(e[0][0])}">${esc(e[0][1])}</button>`:e.length?`<div class="pair"><select id="a${k}" aria-label="${esc(nameOf(k))}">${e.map(([c,t])=>`<option value="${esc(c)}">${esc(t)}</option>`).join('')}</select><button type="button" class="act" data-do="mask" data-k="${k}">${m.tx?'Send':'Do it'}</button></div>`:'')}
   if(m?.list)return`<select ${a}>${Object.entries(m.list).sort((x,y)=>isPanel(k)?0:x[0]-y[0]||0).map(([c,t])=>`<option value="${esc(c)}" ${c===v?'selected':''}>${esc(t)}</option>`).join('')}${Object.hasOwn(m.list,v)?'':`<option value="${esc(v)}" selected>${esc(v)}</option>`}</select>`;
@@ -1525,6 +1538,9 @@ Object.assign(tools,{
       else{const ok=await tell(i.cat,x.c);log(`${p.g}: ${x.t}: ${ok?'sent':'refused'}`);said=ok?`Sent: ${x.t}.`:`The radio refused: ${x.t}.${p.note?` ${p.note}.`:''}`;if(!ok)await i.cat.sync();if(ok&&x.c==='PS0'){x.dark=true;return}await sleep(300)}
       if(x.rf&&!x.hold)return;                          // leave the line quiet while it is on the air
       fresh=await freshPanel(i,t)},()=>{if(x.dark){S.menus=null;S.mset={};return go('menus','The radio is off.')}fresh?.();go('menus',said)})},
+  mclock(b){
+    const k=b.dataset.k;let to=k,said,fresh;if(k==='typed'){const v=$('aDT').value.replace(/\D/g,'');if(!/^(\d{4}|\d{6})$/.test(v))return $('aDT').focus();to=v.padEnd(6,'0')}
+    S.act={k:'DT',t:'Setting the clock'};return menuWork('act',async(i,t)=>{try{said=await setClock(i,to)}catch(e){if(e.kind!=='old'&&e.kind!=='kept')throw e;log('Clock: '+(e.kind==='old'?'refused':'the radio kept another time'))}fresh=await freshPanel(i,t)},()=>{fresh?.();go('menus',!said?'The radio didn’t take the new time.':`The clock is set${k==='utc'?' to UTC':k==='local'?' to local time':''}. The radio said ${clockText(said)}.`)})},
   async mwake(){
     if(!S.port&&!await getPort())return;S.now='Turning the radio on';go('menus');let r,bad;
     await guard(async()=>{try{r=await wakeRadio(S.port,S.baud)}catch(e){bad=e;log('Stopped: '+(e.kind||e.stack||e.message))}});S.now='';
