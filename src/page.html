@@ -7,17 +7,21 @@
 <style>
 /*STYLE*/</style></head><body>
 
-<nav class="rail" aria-label="Progress">
+<nav class="rail" aria-label="rfBurner">
   <h1>rfBurner<span>For the Yaesu FTDX1200</span></h1>
-  <ol class="path" id="path"></ol>
-  <div class="tools">
-    <button id="btn-menus">Radio settings</button>
-    <button id="btn-settings">Settings backup</button>
-    <button id="btn-hidden" hidden>Hidden settings</button>
-    <button id="btn-keys">Power-on key combinations</button>
-    <button id="btn-practice">Practice without a radio</button>
-    <button id="btn-help">Help</button>
-    <button id="btn-log">Activity log</button>
+  <button id="btn-more" aria-expanded="false" aria-controls="tools">Menu</button>
+  <div class="steps-box"><ol class="path" id="path" aria-label="Update steps"></ol><p id="where"></p></div>
+  <div class="power" role="group" aria-label="Radio power"><button id="btn-on">Turn radio on</button><button id="btn-off">Turn radio off</button></div>
+  <div class="tools" id="tools">
+    <div role="group" aria-labelledby="g-radio"><h2 id="g-radio">Your radio</h2>
+      <button id="btn-menus">Radio settings</button>
+      <button id="btn-settings">Settings backup</button>
+      <button id="btn-hidden" hidden>Hidden settings</button></div>
+    <div role="group" aria-labelledby="g-help"><h2 id="g-help">Help and tools</h2>
+      <button id="btn-help">Help</button>
+      <button id="btn-keys">Power-on key combinations</button>
+      <button id="btn-practice">Practice without a radio</button>
+      <button id="btn-log">Activity log</button></div>
     <label class="toggle"><input type="checkbox" role="switch" id="show-hidden">Show hidden settings</label>
   </div>
 </nav>
@@ -66,7 +70,7 @@
   <h3>Changing settings</h3>
   <p>Radio settings reads every menu and front panel control into a list you can search. Change as many as you like, look them over, then write them all at once. Each one is read back from the radio.</p>
   <h3>Turning the radio on and off</h3>
-  <p>Radio settings can do both. Turning it on works only while its power supply is on, and takes a few seconds.</p>
+  <p>Use Turn radio on and Turn radio off at the side of the page, or at the top on a phone. Turning it on works only while its power supply is on, and takes a few seconds. Both are also in Radio settings. They are unavailable while a part is being updated.</p>
   <h3>Controls that transmit</h3>
   <p>MOX, tuning, sending messages, VOX and break-in are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
   <p>Some controls work only in certain modes. The keyer switch, for example, works only in CW. The list says so when the radio is in another mode.</p>

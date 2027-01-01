@@ -33,7 +33,7 @@ const PART={
     foot:'',cells:168}};
 const PARTS=['main','dsp','tft'];
 const S={step:'file',sub:'',files:{},bad:[],info:undefined,port:null,baud:0,practice:false,plan:new Set,queue:[],qi:-1,backup:null,written:{},note:'',good:'',now:'',fault:null,saved:null,shelf:[],book:null,tab:'menus',only:true,diff:null,exact:'none',result:null,job:null,via:PHONE&&'usb' in navigator?'usb':'serial',hid:null,want:null,first:null,menus:null,mset:{},mdefs:null,mraw:false,mfind:'',mgroup:'',monly:false,mdone:null,mtx:false,act:null};
-const TOOLS=['settings','hidden','menus'];               // screens that stand apart from the update
+const TOOLS=['settings','hidden','menus','power'];               // screens that stand apart from the update
 let busy=false,running=false;
 const memo_=(k,v)=>{try{if(v===undefined)return localStorage.getItem('rfburner-'+k);v===null?localStorage.removeItem('rfburner-'+k):localStorage.setItem('rfburner-'+k,v)}catch{return null}};   // small things this browser remembers
 let shown=memo_('hidden')==='1';                // are the hidden settings visible?
@@ -50,13 +50,18 @@ function saveJob(){if(S.practice)return;return keep('job',{queue:S.queue,qi:S.qi
 
 /* ---------------------------------------------------------------- left rail */
 const LABEL={backup:'Save settings',main:'MAIN',reset:'Full reset',restore:'Restore settings',dsp:'DSP',tft:'TFT',check:'Final check'};
+/* A part is being updated, so the radio's power is not the app's to switch. */
+const midway=()=>S.queue.length>0&&(!!PART[now()]||now()==='reset');
 function rail(){
   const have=PARTS.filter(p=>S.files[p]),i=S.info;
   const it=[['Firmware',have.length?have.map(p=>PART[p].name).join(', '):'Not chosen yet',S.step==='file'||S.step==='resume'?'now':have.length?'ok':''],['Radio',i?'Answered'+(i.main?`, MAIN ${i.main}`:''):i===null?'Check skipped':'Not checked yet',S.step==='radio'?'now':i!==undefined?'ok':'']];
   if(S.queue.length)S.queue.forEach((q,k)=>it.push([LABEL[q],PART[q]?(k<S.qi?`Now ${S.files[q].version}`:`${i?.[q]&&i[q]!==S.files[q].version?i[q]+' to ':''}${S.files[q].version}`):q==='backup'&&S.backup?'Saved':k<S.qi?'Done':'',k<S.qi||(k===S.qi&&S.sub==='end')?'ok':k===S.qi?'now':'']));
   else it.push(['Update',S.plan.size?PARTS.filter(p=>S.plan.has(p)).map(p=>PART[p].name).join(', '):'Nothing chosen yet',S.step==='plan'?'now':''],['Final check','','']);
   if(TOOLS.includes(S.step))it.forEach(x=>x[2]==='now'&&(x[2]=''));
-  document.querySelector('.rail').classList.toggle('long',it.length>5);$('path').innerHTML=it.map(([t,s,c])=>`<li class="${c}"${c==='now'?' aria-current="step"':''}><b>${t}</b><span>${esc(s)}</span></li>`).join('');
+  document.querySelector('.rail').classList.toggle('long',it.length>5);const tick='<svg viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',at=it.findIndex(x=>x[2]==='now');
+  $('path').innerHTML=it.map(([t,s,c],k)=>`<li class="${c}"${c==='now'?' aria-current="step"':''}><i aria-hidden="true">${c==='ok'?tick:k+1}</i><div><b>${t}${c==='ok'?'<em class="sr">, done</em>':''}</b><span>${esc(s)}</span></div></li>`).join('');
+  $('where').textContent=at>=0?`Step ${at+1} of ${it.length}: ${it[at][0]}`:'';
+  for(const[b,s]of[['btn-menus','menus'],['btn-settings','settings'],['btn-hidden','hidden']])S.step===s?$(b).setAttribute('aria-current','page'):$(b).removeAttribute('aria-current');
 }
 function draw(html,bad){
   view.innerHTML=html;$('stage').classList.toggle('bad',!!bad);$('practice').hidden=!S.practice;rail();$('stage').scrollTop=0;
@@ -66,6 +71,7 @@ function draw(html,bad){
   $('btn-hidden').hidden=!shown;for(const e of document.querySelectorAll('[data-hidden]'))e.hidden=!shown;
   awake.check();awake.show();
   $('btn-practice').hidden=S.practice||S.queue.length>0;for(const b of['btn-practice','btn-leave','btn-menus','btn-settings','btn-hidden'])$(b).disabled=busy;
+  for(const b of['btn-on','btn-off'])$(b).disabled=busy||!!S.now||midway();
 }
 const head=(h,lead)=>`<div><h2>${h}</h2>${lead?`<p class="lead">${lead}</p>`:''}</div>`;
 const btn=(a,t,c='go',x='')=>`<button class="${c}" data-do="${a}" ${x}>${t}</button>`;
@@ -86,8 +92,8 @@ const screens={
         odd.length?"It passed the checks, but it isn't a Yaesu release the app recognises. Firmware for other models can look almost the same.":'Each file passed its checks and matches Yaesu’s original release.')+
       `<div class="mid"><div class="found">${PARTS.map(p=>`<div${f[p]?'':' class="no"'}>${chip(PART[p].name,f[p]?f[p].version:'Not in this file')}</div>`).join('')}${S.bad.length?`<div class="msg" style="grid-column:1/-1">${S.bad.map(esc).join('<br>')}</div>`:''}</div></div>
       <div style="display:grid;gap:18px">${odd.length?`<label class="sure"><input type="checkbox" data-sure><span>I know where ${odd.map(p=>esc(f[p].name)).join(' and ')} came from, and it is for the FTDX1200.</span></label>`:''}${acts(btn('usefile','Continue','go',odd.length?'disabled data-needs-sure':''),btn('pick','Choose another file','alt'))}</div>`);
-    draw(head('Choose the firmware','Drop in the zip you downloaded from Yaesu. The app finds the MAIN, DSP and TFT parts inside and checks each one.')+
-      `<div class="mid"><div class="drop" id="drop">${chip('Firmware')}<div>${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:'<p class="lead" style="margin:0">Drop the zip here</p>'}${btn('pick','Choose a file')}</div></div></div>`+
+    draw(head('Choose the firmware','Use the zip you downloaded from Yaesu, or a single firmware file: .SFL for MAIN, .dat for DSP or .bin for TFT. The app checks each part it finds.')+
+      `<div class="mid"><div class="drop" id="drop">${chip('Firmware')}<div>${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:'<p class="lead" style="margin:0">Drop a .zip, .SFL, .dat or .bin here</p>'}${btn('pick','Choose a file')}</div></div></div>`+
       acts(S.practice&&btn('fake','Use a pretend file','alt'),S.saved&&!S.practice&&btn('saved',`Use the copy saved here (${PARTS.filter(p=>S.saved[p]).map(p=>PART[p].name).join(', ')})`,'alt'),`<p class="small"><a href="${YAESU}">Get it from Yaesu</a>. On that page, choose “All current Firmware”.</p>`))},
   radio(){
     if(S.now)return draw(head(esc(S.now),'This takes a few seconds.')+`<div class="mid testing">${wire('')}</div>`+acts(btn('connect','Connect','go','disabled')));
@@ -332,7 +338,7 @@ const tools={
   shelf(b){S.book=S.shelf[b.dataset.k];S.fresh=false;S.tab='menus';go('settings')},
   savebook(){saveBook(S.step==='settings'?S.book:S.backup)},csv(){download(memoriesCsv(S.book),fileName(S.book).replace('settings','memories').replace('.json','.csv'),'text/csv')},
   shut(){S.book=null;go('settings')},tobook(){go('settings')},other2(){S.port=null;return getPort(true).then(()=>go('settings'))},
-  leave(){const b=S.back||'file';S.back=null;b==='queue'?step(S.held?.note,S.held?.sub):go(b)},
+  leave(){if(S.step==='power'&&S.from){const f=S.from;S.from='';return go(f)}const b=S.back||'file';S.back=null;b==='queue'?step(S.held?.note,S.held?.sub):go(b)},
   hub(){openHub()}
 };
 /* ---------------------------------------------------------------- hidden settings */
@@ -421,7 +427,7 @@ screens.menus=function(){
   if(!S.menus)return draw(head('Radio settings','Change the menus and the front panel controls from here. The app reads how the radio is set. If it is off, the app can turn it on, as long as its power supply is on.')+`<div class="mid"><div style="display:grid;gap:18px;width:100%;max-width:760px">${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:''}${wire('')}${d?`<p class="small">Using the menu definitions “${esc(d.name)}”${d.main.length?` for MAIN ${esc(d.main.join(', '))}`:''}. <button class="link" data-do="mforget">Stop using them</button></p>`:''}</div></div>`+acts(btn('mread','Read the radio'),btn('mwake','Turn the radio on','alt'),btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));
   const all=Object.keys(S.menus).filter(k=>!isPanel(k)),odd=all.filter(k=>!defOf(k)).length,groups=[...new Set(all.map(k=>use.menus[three(k)]?.group||'Not described'))],pg=[...new Set(S.mtx?['Transmits',...PANEL.map(p=>p.g)]:PANEL.filter(p=>!p.tx).map(p=>p.g))],v=S.info?.main,opt=(x,t)=>`<option value="${esc(x)}" ${x===S.mgroup?'selected':''}>${esc(t)}</option>`;
   const say=[S.note&&esc(S.note),d&&use===STOCK&&`Your definitions “${esc(d.name)}” are for MAIN ${esc(d.main.join(', '))}, so they are not being used.`,use!==STOCK&&`Using the menu definitions “${esc(d.name)}”.`,!sure()&&`These names and values were checked on MAIN 01-14. This radio ${v?`has ${esc(v)}`:'didn’t say which version it has'}, so some could be wrong.`,odd&&!S.mraw&&`${plural(odd,'menu')} can’t be matched to a known meaning, so ${odd===1?'it shows a raw value':'they show raw values'}.`].filter(Boolean).join(' ');
-  draw(head('Radio settings',say)+`<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs filter"><input type="search" id="mfind" placeholder="Search" aria-label="Search the settings" value="${esc(S.mfind)}"><select id="mgroup" aria-label="Group"><option value="">All groups</option><optgroup label="Front panel">${pg.map(g=>opt('p:'+g,g)).join('')}</optgroup><optgroup label="Menus">${groups.map(g=>opt(g,g)).join('')}</optgroup></select><label><input type="checkbox" id="monly" ${S.monly?'checked':''}>Only what is not at factory</label><label><input type="checkbox" id="mraw" ${S.mraw?'checked':''}>Raw values</label><label><input type="checkbox" role="switch" id="mtx" ${S.mtx?'checked':''}>Show controls that transmit</label></div><div class="sheet" tabindex="0" id="msheet" aria-label="Settings">${menuRows()}</div></div></div>`+
+  draw(head('Radio settings',say)+`<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs filter"><input type="search" id="mfind" placeholder="Search" aria-label="Search the settings" value="${esc(S.mfind)}"><select id="mgroup" aria-label="Group"><option value="">All groups</option><optgroup label="Front panel">${pg.map(g=>opt('p:'+g,g)).join('')}</optgroup><optgroup label="Menus">${groups.map(g=>opt(g,g)).join('')}</optgroup></select><div class="checks"><label><input type="checkbox" id="monly" ${S.monly?'checked':''}>Only what is not at factory</label><label><input type="checkbox" id="mraw" ${S.mraw?'checked':''}>Raw values</label><label><input type="checkbox" role="switch" id="mtx" ${S.mtx?'checked':''}>Show controls that transmit</label></div></div><div class="sheet" tabindex="0" id="msheet" aria-label="Settings">${menuRows()}</div></div></div>`+
     acts(btn('mreview','No changes yet','go','disabled'),btn('mread','Read again','alt'),d?btn('mforget','Stop using these definitions','alt'):btn('mdefs','Open menu definitions','alt'),btn('leave','Back','alt')));menuButton()};
 /* The front panel is read again after anything is sent, because one control can change what others say. */
 async function freshPanel(i,t){const p=await readPanel(i,t);return()=>{for(const k of Object.keys(S.menus))if(isPanel(k))delete S.menus[k];Object.assign(S.menus,p);for(const k of Object.keys(S.mset))if(isPanel(k)&&(S.menus[k]===undefined||same(PAN[k],S.mset[k],S.menus[k])))delete S.mset[k]}}
@@ -456,17 +462,38 @@ Object.assign(tools,{
     const k=b.dataset.k;let to=k,said,fresh;if(k==='typed'){const v=$('aDT').value.replace(/\D/g,'');if(!/^(\d{4}|\d{6})$/.test(v))return $('aDT').focus();to=v.padEnd(6,'0')}
     S.act={k:'DT',t:'Setting the clock'};return menuWork('act',async(i,t)=>{try{said=await setClock(i,to)}catch(e){if(e.kind!=='old'&&e.kind!=='kept')throw e;log('Clock: '+(e.kind==='old'?'refused':'the radio kept another time'))}fresh=await freshPanel(i,t)},()=>{fresh?.();go('menus',!said?'The radio didn’t take the new time.':`The clock is set${k==='utc'?' to UTC':k==='local'?' to local time':''}. The radio said ${clockText(said)}.`)})},
   async mwake(){
-    if(!S.port&&!await getPort())return;S.now='Turning the radio on';go('menus');let r,bad;
-    await guard(async()=>{try{r=await wakeRadio(S.port,S.baud)}catch(e){bad=e;log('Stopped: '+(e.kind||e.stack||e.message))}});S.now='';
-    if(bad){if(bad.kind!=='noboot')S.port=null;return go('menus',bad.kind==='noboot'?{h:'The radio didn’t finish starting',b:'It answered and was told to turn on, but the app hasn’t heard from it since. If its display is lit, press Read the radio.'}:bad instanceof Fault?GONE:portTrouble(bad),'trouble')}
-    if(!r)return go('menus',{h:'The radio didn’t answer',b:'<ul><li>Is its power supply on? The app can’t turn that on.</li><li>Is the cable in the CAT jack, and pushed in at both ends?</li><li>Was the right adapter chosen?</li></ul>'},'trouble');
-    S.baud=r.baud;return tools.mread()},
+    if(!S.port&&!await getPort())return;S.now='Turning the radio on';go('menus');const n=await turnOn();S.now='';
+    if(n)return go('menus',n,'trouble');S.menus=null;S.mset={};go('menus','The radio is on.')},
   mdefs(){$('pickbook').value='';$('pickbook').onpicked=async t=>{try{const d=openDefs(t);S.mdefs=d;S.mset={};await keep('menus',t);log(`Menu definitions: ${d.name}, ${Object.keys(d.menus).length} menus`);go('menus')}catch(e){go('menus',e instanceof Fault?e.message:'This file could not be read.')}};$('pickbook').click()},
   async mforget(){S.mdefs=null;S.mset={};await forget('menus');log('Back to the built-in menu definitions');go('menus')}
 });
 /* Stop has to work while everything else is busy. */
 view.addEventListener('pointerdown',e=>{if(e.target.closest('[data-do=mstop]')&&S.act)S.act.stop=true});view.addEventListener('keydown',e=>{if(S.step==='menus'&&S.sub==='hold'&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();S.act.stop=true}});
 addEventListener('pagehide',()=>{if(S.sub==='hold'&&S.act)S.act.stop=true});document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.sub==='hold'&&S.act)S.act.stop=true});
+/* ---------------------------------------------------------------- power */
+/* Turns the radio on and does nothing else. Returns what went wrong, if anything. */
+async function turnOn(){
+  let r,bad;await guard(async()=>{try{r=await wakeRadio(S.port,S.baud)}catch(e){bad=e;log('Stopped: '+(e.kind||e.stack||e.message))}});
+  if(bad){if(bad.kind==='noboot')return{h:'The radio didn’t finish starting',b:'It answered and was told to turn on, but the app hasn’t heard from it since. Look at its display. If it is lit, carry on as usual.'};S.port=null;return bad instanceof Fault?GONE:portTrouble(bad)}
+  if(!r)return{h:'The radio didn’t answer',b:'<ul><li>Is its power supply on? The app can’t turn that on.</li><li>Is the cable in the CAT jack, and pushed in at both ends?</li><li>Was the right adapter chosen?</li></ul>'};
+  S.baud=r.baud;S.was=r.was;return null;
+}
+screens.power=function(){
+  if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
+  const n=Object.keys(S.mset).length;
+  if(S.sub==='ask')return draw(head('Turn the radio off?','You can turn it on again from here while its power supply is on.')+`<div class="mid">${n?`<div class="msg">You have ${plural(n,'change')} in Radio settings that ${n===1?'isn’t':'aren’t'} written yet. Turning the radio off discards ${n===1?'it':'them'}.</div>`:wire('')}</div>`+acts(btn('pgo','Turn off'),btn('leave','Cancel','alt')));
+  if(S.sub==='trouble')return draw(head(S.note.h)+notice(S.note.b)+acts(btn(S.was==='off?'?'pgo':'pon','Try again'),btn('pother','Choose another adapter','alt'),btn('leave','Back','alt')));
+  draw(head(S.sub==='on'?(S.was==='on'?'The radio was already on':'The radio is on'):'The radio is off','')+`<div class="mid">${chip('Radio',S.sub==='on'?'On':'Off')}</div>`+acts(btn('leave','Done'),S.sub==='on'?btn('menus','Radio settings','alt'):btn('pon','Turn it on again','alt')))};
+Object.assign(tools,{
+  async pon(){S.was='on?';if(!S.port&&!await getPort())return;S.now='Turning the radio on';go('power');const n=await turnOn();S.now='';if(!n){S.menus=null;S.mset={};S.hid=null}go('power',n||'',n?'trouble':'on')},
+  async pgo(){S.was='off?';if(!S.port&&!await getPort())return;S.now='Turning the radio off';go('power');let ok=true;
+    const n=await guard(()=>withRadio(async i=>{i.cat.panel=true;ok=await tell(i.cat,'PS0');log('Power off: '+(ok?'sent':'refused'))}));S.now='';
+    if(!n&&ok){S.menus=null;S.mset={};S.hid=null}
+    go('power',n===MUTE?{h:'The radio didn’t answer',b:'It may already be off. If it is on, check the cable at both ends.'}:n||(ok?'':{h:'The radio refused',b:'Turn it off with its own power button.'}),n||!ok?'trouble':'off')},
+  pother(){S.port=null;return getPort(true).then(ok=>ok&&tools[S.was==='off?'?'pgo':'pon']())}
+});
+function openPower(on){if(busy||S.now||midway())return;if(!TOOLS.includes(S.step)){holdPlace();S.from=''}else if(S.step!=='power')S.from=S.step;return on?tools.pon():go('power','','ask')}
+
 function openMenus(){if(busy||S.now)return;if(!TOOLS.includes(S.step))holdPlace();go('menus')}
 
 /* ---------------------------------------------------------------- buttons */
@@ -511,7 +538,9 @@ async function practice(on){
   if(busy)return;S.practice=on;$('fail').checked=false;Object.assign(S,{port:null,baud:0,info:undefined,now:'',queue:[],qi:-1,backup:null,written:{},result:null,book:null,hid:null,first:null,menus:null,mset:{},mdone:null,mtx:false,act:null,files:{},bad:[],plan:new Set,back:null});
   S.shelf=on?[]:await recall('backups')||[];log(on?'Practice mode on':'Practice mode off');go(CAN||on?'file':'browser');
 }
-$('btn-practice').onclick=()=>practice(true);$('btn-leave').onclick=()=>practice(false);$('btn-menus').onclick=()=>CAN||S.practice?openMenus():0;$('btn-settings').onclick=()=>CAN||S.practice?openHub():0;$('btn-hidden').onclick=()=>CAN||S.practice?openHidden():0;
+$('btn-practice').onclick=()=>practice(true);$('btn-leave').onclick=()=>practice(false);$('btn-on').onclick=()=>CAN||S.practice?openPower(true):0;$('btn-off').onclick=()=>CAN||S.practice?openPower(false):0;
+const more=on=>{document.querySelector('.rail').classList.toggle('open',on);$('btn-more').setAttribute('aria-expanded',on)};$('btn-more').onclick=()=>more($('btn-more').getAttribute('aria-expanded')!=='true');$('tools').addEventListener('click',e=>{if(e.target.closest('button'))more(false)});
+$('btn-menus').onclick=()=>CAN||S.practice?openMenus():0;$('btn-settings').onclick=()=>CAN||S.practice?openHub():0;$('btn-hidden').onclick=()=>CAN||S.practice?openHidden():0;
 $('show-hidden').checked=shown;$('show-hidden').onchange=e=>{shown=e.target.checked;memo_('hidden',shown?'1':'0');if(busy)return rail();if(!shown&&S.step==='hidden'){doing.leave();return}const f=S.step==='gate'?null:S.step;if(f==='hidden'||!f)return;$('btn-hidden').hidden=!shown;for(const x of document.querySelectorAll('[data-hidden]'))x.hidden=!shown;if(S.queue.length&&!S.now&&!S.sub&&(now()==='reset'||PART[now()])&&!['fault','write','trouble'].includes(S.step))step(S.note)};
 view.addEventListener('input',e=>{if(e.target.dataset.menu)e.target.setCustomValidity('');if(e.target.id==='mfind'){S.mfind=e.target.value;$('msheet').innerHTML=menuRows();$('msheet').scrollTop=0;menuButton()}if(e.target.id!=='oath')return;const v=e.target.value.replace(/\s+/g,' ').replace(/^ | $/g,(m,i)=>i?m:''),i=[...OATH].findIndex((c,k)=>v[k]!==c),ok=v.trimEnd()===OATH;
   view.querySelectorAll('.oath i').forEach((x,k)=>x.className=k<v.length?(v[k]===OATH[k]&&(i<0||k<i)?'yes':'no'):'');view.querySelector('.go').disabled=!ok;$('oath-hint').textContent=ok||i<0||i>=v.length?'':'That doesn’t match. Capital letters and the exclamation mark count.'});

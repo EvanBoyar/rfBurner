@@ -89,7 +89,7 @@ async function unzip(b){
 async function findFirmware(b,name,got={},bad=[],depth=0){
   const base=name.split('/').pop();
   if(b[0]!==0x50||b[1]!==0x4b){
-    const k=KINDS.find(k=>k[0].test(base));if(!k)throw new Fault('This is not a firmware file for the FTDX1200. Choose the zip you downloaded from Yaesu.');
+    const k=KINDS.find(k=>k[0].test(base));if(!k)throw new Fault('This is not a firmware file for the FTDX1200. Choose the zip you downloaded from Yaesu, or a .SFL, .dat or .bin file from it.');
     const f=await k[2](b,base),o=got[f.part];if(!o||f.version>o.version)got[f.part]=f;return{got,bad};
   }
   for(const f of (await unzip(b)).filter(f=>!/__MACOSX|\/$/.test(f.name))){

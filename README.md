@@ -10,7 +10,7 @@ rfBurner has not been tried on a real radio yet. It has only been run against si
 
 ## What it does
 
-- **Updates MAIN, DSP and TFT.** Drop in Yaesu's zip. The app checks each part, reads which versions the radio has, and ticks what is out of date.
+- **Updates MAIN, DSP and TFT.** Drop in Yaesu's zip, or a single `.SFL`, `.dat` or `.bin` file. The app checks each part, reads which versions the radio has, and ticks what is out of date.
 - **Changes the settings.** Read all 196 menus and the front panel controls into a list you can search, change as many as you like, and write them at once. Each one is read back, and you can undo them.
 - **Saves and restores settings.** A MAIN update resets the radio, so the app saves the menus, memories and keyer messages first and puts them back afterwards. You can also make and compare backups at any time.
 - **Picks up after an interruption.** If an update is cut off, reopen the page and carry on.
@@ -83,7 +83,7 @@ On any other MAIN version, 124 and 185 are shown as raw values.
 
 The same list has the controls that aren't menus: keyer, power, gains, filters, VFOs, mode, band, memory buttons and so on. They are described in `src/panel.js` and were checked against MAIN 01-14's own command code. Some work only in certain modes, and the list says so. The keyer switch, for example, works only in CW, and the radio always reports it as off in other modes.
 
-The app can also turn the radio off, and on again while its power supply is on. With the radio off, the first byte on the cable wakes its processor for about three seconds. `PS;` is then answered with `PS0;`, and `PS1;` turns it on.
+**Turn radio on** and **Turn radio off** at the side of the page switch the radio, as long as its power supply is on. With the radio off, the first byte on the cable wakes its processor for about three seconds. `PS;` is then answered with `PS0;`, and `PS1;` turns it on.
 
 | Command | CAT manual | MAIN 01-14 |
 | --- | --- | --- |
