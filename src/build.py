@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts everything in src/ into one file, index.html. Needs only Python 3."""
+"""Puts everything in src/ into index.html, and src/sweep.html into sweep.html. Needs only Python 3."""
 import base64, json, pathlib
 
 src = pathlib.Path(__file__).resolve().parent
@@ -21,3 +21,4 @@ for mark, name in (("/*CORE*/", "core.js"), ("/*PANEL*/", "panel.js"), ("/*USB*/
 
 (src.parent / "index.html").write_text(page, encoding="utf-8")
 print(f"index.html: {len(page) // 1024} KB")
+(src.parent / "sweep.html").write_text(read("sweep.html").replace("/*FONTS*/", fonts) + "\n", encoding="utf-8")

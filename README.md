@@ -14,6 +14,7 @@ rfBurner has not been tried on a real radio yet. It has only been run against si
 - **Changes the settings.** Read all 196 menus and the front panel controls into a list you can search, change as many as you like, and write them at once. Each one is read back, and you can undo them.
 - **Saves and restores settings.** A MAIN update resets the radio, so the app saves the menus, memories, and keyer messages first and puts them back afterwards. You can also make and compare backups at any time.
 - **Picks up after an interruption.** If an update is cut off, reopen the page and carry on.
+- **Sweeps your antenna.** A separate page plots SWR across a band. See [Antenna sweep](#antenna-sweep).
 - **Practice mode.** Try every step without a radio.
 
 ## What you need
@@ -50,6 +51,14 @@ The app shows the keys to hold for each part, and what to look for afterwards.
 | TFT | Only the right VFO-A light is on, in red, in the same row. |
 
 If the DSP or TFT light blinks, the radio had a problem with the serial line. Turn it off and start again.
+
+## Antenna sweep
+
+**Antenna sweep** in the side panel opens https://evanboyar.github.io/rfBurner/sweep.html, in Chrome or Edge on a computer. It plots SWR against frequency with only the radio and its CAT cable, saves each sweep in the browser, and compares it with an earlier one. Like the rest, it has not been tried on a real radio yet.
+
+**It transmits**, always at 5 watts, the lowest the radio can be set to. At each point it listens first, and moves over or skips if it hears a signal. Then it sends a carrier for about half a second in RTTY mode, with the radio's tuner off. It stays inside the US band segments for the license you choose, or limits you enter yourself. You are responsible for being allowed to transmit, and for sending your call sign. During a sweep, menu 045 TX TIME OUT TIMER is set to one minute, so the radio stops by itself if the cable or the page fails. Afterwards the settings are put back.
+
+MAIN 01-14 works out SWR in steps of 0.1 and then scales it with the radio's own alignment. The page reads that alignment and reverses the scaling.
 
 ## Hidden settings
 
@@ -118,7 +127,7 @@ It finds the menu tables by the code around them, so they can move. If the firmw
 
 ## Building
 
-`index.html` is one file built from `src/`. After a change, run:
+`index.html` and `sweep.html` are each one file, built from `src/`. After a change, run:
 
 ```
 python3 src/build.py
@@ -135,6 +144,7 @@ It needs Python 3 and nothing else.
 | `src/panel.js` | The front panel controls, and what may be sent for them |
 | `src/ui.js` | Screens and buttons |
 | `src/page.html`, `src/style.css` | Page and styles |
+| `src/sweep.html` | The antenna sweep, all in one file |
 | `tools/menus.py`, `tools/h8.py` | Make menu definitions from a firmware file |
 
 The Barlow typeface in `src/fonts` is under the SIL Open Font License 1.1. See `src/fonts/OFL.txt`.

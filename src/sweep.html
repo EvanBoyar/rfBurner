@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Antenna sweep for the FTDX1200</title>
+<!-- Part of rfBurner. Plots SWR against frequency over the CAT cable. It transmits. Provided as is, with absolutely no warranty. -->
+<style>
+/*FONTS*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111214);--ink:light-dark(#121417,#f1f2f3);--dim:light-dark(#575d66,#a7adb5);--rule:light-dark(#d5d9de,#363a40);--soft:light-dark(#eef0f3,#1d1f23);--blue:light-dark(#1747c9,#5b7cf0);--old:light-dark(#8a6a00,#a98518);--red:#e0330f;--head:"Barlow Semi Condensed",Barlow,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:26px clamp(16px,4vw,44px) 60px}h1,h2,p{margin:0}h1{font:700 34px/1.1 var(--head)}h2{font:600 23px/1.2 var(--head)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline;justify-content:space-between}.dim{color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:end;margin-top:20px}label.f{display:grid;gap:4px;font-size:15px;color:var(--dim)}
+select,input[type=text],input[type=number]{min-height:46px;padding:8px 12px;border:1.5px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);font-size:17px}input[type=number]{width:120px}
+.go,.b{min-height:46px;padding:8px 20px;border-radius:6px;font-weight:600}.go{border:0;background:light-dark(#1747c9,#2f56c9);color:#fff}.go:disabled{opacity:.45;cursor:not-allowed}.b{border:1.5px solid var(--rule);background:none}.b:hover{border-color:var(--ink)}.stop{background:var(--red)}
+.note{background:var(--soft);border-radius:8px;padding:14px 18px;margin-top:18px}.note.bad{border-left:6px solid var(--red)}.sure{display:flex;gap:10px;align-items:flex-start;margin-top:16px;max-width:78ch}.sure input{width:21px;height:21px;margin:2px 0 0;flex:none}
+.say{margin-top:26px}.say b.big{font:700 clamp(26px,4vw,38px)/1.1 var(--head);display:block}.say p{max-width:70ch;margin-top:6px}
+.chart{position:relative;margin-top:14px}svg{width:100%;height:auto;display:block;touch-action:pan-y}svg text{font:500 15px Barlow,Arial,sans-serif;fill:var(--dim)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:6px;padding:6px 11px;font-size:15px;line-height:1.35;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:16px;margin-top:6px}.key i{display:inline-block;width:26px;height:0;border-top:3px solid var(--blue);vertical-align:middle;margin-right:8px}.key i.o{border-top:3px dashed var(--old)}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:5px 22px 5px 0;border-bottom:1px solid var(--rule)}
+.list{list-style:none;padding:0;margin:12px 0 0}.list li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}.list span{flex:1 1 260px}.list .b{min-height:38px;padding:4px 14px;font-size:16px}
+pre{font-size:13px;max-height:240px;overflow:auto;background:var(--soft);padding:12px;border-radius:6px}
+</style></head><body><main>
+<div class="top"><h1>Antenna sweep</h1><span class="dim" id="radio">For the Yaesu FTDX1200</span></div>
+<p style="margin-top:10px;max-width:74ch">Plots your antenna's SWR across a band, using only the radio and its CAT cable. <b>It transmits</b>, at 5 watts. It hasn't been tried on a real radio yet, only on a simulated one, and it is provided as is, with no warranty. It needs Chrome or Edge on a computer. <a href="index.html" style="color:inherit">Back to rfBurner</a></p>
+<div class="row"><button class="go" id="connect">Connect to the radio</button><button class="b" id="practice">Practice without a radio</button></div>
+<section id="setup" hidden>
+ <div class="row"><label class="f">Your license<select id="lic"><option value="">Choose</option><option>Extra</option><option>Advanced</option><option>General</option><option>Technician</option><option value="own">Outside the US</option></select></label>
+ <label class="f">Band<select id="band"></select></label>
+ <label class="f own" hidden>From, kHz<input type="number" id="lo"></label><label class="f own" hidden>To, kHz<input type="number" id="hi"></label>
+ <label class="f">Points<select id="n"><option>11</option><option selected>21</option><option>41</option></select></label>
+ <label class="f">Name<input type="text" id="name" maxlength="40" placeholder="80 m dipole"></label></div>
+ <label class="sure"><input type="checkbox" id="sure"><span>I'm at the radio. An antenna or dummy load is connected, any amplifier is off, and any external tuner is bypassed. I've listened, and I may transmit on this band.</span></label>
+ <div class="row"><button class="go" id="start" disabled>Start sweep</button><span class="dim" id="plan"></span></div>
+</section>
+<div class="note" id="msg" role="status" hidden></div>
+<section id="result" hidden><div class="say" id="say"></div><div class="chart" id="chart"></div><div class="key" id="key"></div>
+ <details><summary>Every reading</summary><div id="table"></div></details></section>
+<section id="old" hidden style="margin-top:34px"><h2>Saved sweeps</h2><ul class="list" id="list"></ul><div class="row"><button class="b" id="save">Save all to a file</button><button class="b" id="load">Load a file</button><input type="file" id="pick" accept=".json" hidden></div></section>
+<details><summary>How it works, and what it does to the radio</summary>
+ <p style="max-width:74ch;margin-top:8px">At each point it listens first, and moves over or skips if it hears a signal. Then it sends a plain carrier for about half a second in RTTY mode at 5 watts, the lowest the radio can be set to, with the radio's own tuner off, and reads the SWR meter. The radio works out SWR in steps of 0.1, and its own alignment values turn the meter reading back into that number. It can't measure above about 5 to 1 usefully, so those points are drawn at the top.</p>
+ <p style="max-width:74ch;margin-top:8px">During the sweep the radio's transmit time-out (menu 45) is set to one minute, so it stops by itself if the cable or this page fails. Afterwards the frequency, mode, power, tuner, split and that menu go back to what they were.</p></details>
+<details><summary>Activity log</summary><pre id="log"></pre></details>
+</main><script>
+'use strict';
+const $=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms)),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const log=t=>{$('log').textContent+=new Date().toTimeString().slice(0,8)+'  '+t+'\n'};
+class Fault extends Error{}
+/* ---- US band segments in kHz. 60 m is left out: it has fixed channels and its own rules. */
+const ALL={160:[[1800,2000]],80:[[3500,4000]],40:[[7000,7300]],30:[[10100,10150]],20:[[14000,14350]],17:[[18068,18168]],15:[[21000,21450]],12:[[24890,24990]],10:[[28000,29700]],6:[[50000,54000]]};
+const LIC={Extra:ALL,Advanced:{...ALL,80:[[3525,3600],[3700,4000]],40:[[7025,7300]],20:[[14025,14150],[14175,14350]],15:[[21025,21200],[21225,21450]]},
+ General:{...ALL,80:[[3525,3600],[3800,4000]],40:[[7025,7125],[7175,7300]],20:[[14025,14150],[14225,14350]],15:[[21025,21200],[21275,21450]]},
+ Technician:{80:[[3525,3600]],40:[[7025,7125]],15:[[21025,21200]],10:[[28000,28500]],6:[[50000,54000]]}};
+const EDGE=1;                                              // stay this far inside every limit, kHz
+function points(segs,n){const lo=segs[0][0],hi=segs.at(-1)[1],o=[];for(let i=0;i<n;i++){let f=Math.round(lo+(hi-lo)*i/(n-1));const s=segs.find(s=>f>=s[0]-.001&&f<=s[1]+.001);if(s)o.push(Math.min(s[1]-EDGE,Math.max(s[0]+EDGE,f)))}return[...new Set(o)]}
+/* ---- the radio's SWR arithmetic, backwards. c: its three alignment bytes for 1.5, 2 and 3 to 1 */
+function swrTable(c){const T=[];for(let x=0;x<=90;x++)T.push(x<5?Math.floor(c[0]*x/5):x<10?c[0]+Math.floor((c[1]-c[0])*(x-5)/5):x<20?c[1]+Math.floor((c[2]-c[1])*(x-10)/10):c[2]+Math.floor((255-c[2])*(x-20)/70));return T}
+function toSwr(v,T){let b=0;for(let x=1;x<T.length;x++)if(Math.abs(T[x]-v)<Math.abs(T[b]-v))b=x;return 1+b/10}
+const calAt=m=>m>=80?0:m>=10?4:8;
+/* ---- serial */
+const OK=/^(;|ID;|IF;|FA(\d{8})?;|MD0[1-9A-D]?;|PC(0(05|10|[1-9]\d)|100)?;|AC(00[01])?;|FT[23]?;|XT[01]?;|TX[01]?;|RM[56];|SM0;|AN0;|EX045(\d\d)?;|VERAH058H;|SPR[^]{3};)$/;
+class Radio{
+ constructor(port){this.port=port;this.q='';this.live=false}
+ async open(baud){await this.port.open({baudRate:baud,dataBits:8,stopBits:2,parity:'none',flowControl:'none',bufferSize:4096});try{await this.port.setSignals({dataTerminalReady:true,requestToSend:true})}catch{}this.q='';this.live=true;this.gone=this.dead=false;this.bad=0;this.done=this.pump();await sleep(200)}
+ async pump(){while(this.live&&this.port.readable){const r=this.r=this.port.readable.getReader();try{for(;;){const{value,done}=await r.read();if(done)break;for(const b of value)this.q+=String.fromCharCode(b);this.wake?.()}}catch(e){log('Serial: '+e.name);if(++this.bad>8)this.dead=true}finally{r.releaseLock()}if(this.dead)break;await sleep(20)}this.gone=this.live;this.wake?.()}
+ async put(s){if(!OK.test(s))throw Error('command not allowed: '+s);if(this.gone||!this.port.writable)throw new Fault('The cable was disconnected.');const w=this.port.writable.getWriter();try{await w.write(Uint8Array.from(s,c=>c.charCodeAt(0)))}catch{throw new Fault('The cable was disconnected.')}finally{w.releaseLock()}}
+ async get(n,ms=700){const end=Date.now()+ms;for(;;){if(n?this.q.length>=n:this.q.includes(';')){const k=n||this.q.indexOf(';')+1,a=this.q.slice(0,k);this.q=this.q.slice(k);return a}if(this.gone)throw new Fault('The cable was disconnected.');const left=end-Date.now();if(left<=0)return null;await new Promise(r=>{const t=setTimeout(r,left);this.wake=()=>{clearTimeout(t);r()}})}}
+ async ask(s,re,n,tries=4){for(let i=0;i<tries;i++){this.q='';await this.put(s);const a=await this.get(n);if(a&&re.test(a))return a;if(i){await this.put(';');await sleep(80)}}throw new Fault('The radio stopped answering.')}
+ async set(s,ask,want){for(let i=0;i<4;i++){await this.put(s);await sleep(25);const a=await this.ask(ask,/^[A-Z]{2}[^;?]*;$/);if(a===want)return;await sleep(60)}throw new Fault('The radio would not accept a setting ('+s.slice(0,-1)+').')}
+ async peek(a){let s='SPR'+String.fromCharCode(a>>8,a&255);s+=String.fromCharCode([...s].reduce((p,c)=>p+c.charCodeAt(0),0)&255)+';';const r=await this.ask(s,/^SPR[^]{5};$/,9),c=[...r].map(x=>x.charCodeAt(0));if((c.slice(0,7).reduce((p,q)=>p+q)&255)!==c[7])throw new Fault('The radio sent a damaged answer.');return[c[5],c[6]]}
+ async close(){this.live=false;try{await this.r?.cancel()}catch{}try{await this.done}catch{}try{await this.port.close()}catch{}}
+}
+/* ---- a made-up radio with a made-up dipole */
+class Practice{
+ constructor(){Object.assign(this,{f:7030000,m:'3',p:'100',ac:'1',ft:'0',xt:'0',tx:0,tot:'00',pull:Math.random()*.012-.006,log:[],cal:{0xf8:[0,62],0xfa:[88,127],0xfc:[0,58],0xfe:[91,125],0x100:[0,61],0x102:[90,130]}})}
+ async open(){this.b='';this.readable=new ReadableStream({start:c=>this.c=c});this.writable=new WritableStream({write:u=>{for(const x of u){this.b+=String.fromCharCode(x);if(this.b.startsWith('SPR')?this.b.length===7:x===59){const s=this.b;this.b='';this.log.push(s);const a=this.cat(s);if(a)setTimeout(()=>{try{this.c.enqueue(Uint8Array.from(a,c=>c.charCodeAt(0)))}catch{}},6)}}}})}
+ async setSignals(){} async close(){try{this.c.close()}catch{}this.readable=this.writable=null}
+ swr(){const k=this.f/1e3,c=Object.values(ALL).flat().find(s=>k>=s[0]-60&&k<=s[1]+60)||[k,k],r=(c[0]+c[1])/2*(1+this.pull),x=(k/r-r/k)*(k<6000?16:24),R=1.25;const a=Math.hypot(R-1,x),b=Math.hypot(R+1,x),g=Math.min(.95,a/b);return(1+g)/(1-g)}
+ cat(s){const c=s.slice(0,2),v=s.slice(2,-1);
+  if(c==='SP'){const a=s.charCodeAt(3)<<8|s.charCodeAt(4),d=this.cal[a]||[0,0];const o='SPR'+String.fromCharCode(a>>8,a&255,...d);return o+String.fromCharCode([...o].reduce((p,c)=>p+c.charCodeAt(0),0)&255)+';'}
+  if(s==='ID;')return'ID0583;';if(s==='IF;')return`IF001${String(this.f).padStart(8,'0')}+00000${this.xt}${this.m}00000;`;if(c==='VE')return'VER MV01-14 DSP05-55 TFT02-03 L00-00 FFT01-00;';
+  if(c==='FA'){if(v){this.f=+v;return}return'FA'+String(this.f).padStart(8,'0')+';'}if(c==='MD'){if(v.length>1){this.m=v[1];return}return'MD0'+this.m+';'}
+  if(c==='PC'){if(v){this.p=v;return}return'PC'+this.p+';'}if(c==='AC'){if(v){this.ac=v[2];return}return'AC00'+this.ac+';'}
+  if(c==='FT'){if(v){this.ft=v==='3'?'1':'0';return}return'FT'+this.ft+';'}if(c==='XT'){if(v){this.xt=v;return}return'XT'+this.xt+';'}
+  if(c==='TX'){if(v){this.tx=+v;return}return'TX'+this.tx+';'}if(c==='AN')return'AN010;';if(c==='EX'){if(v.length>3){this.tot=v.slice(3);return}return'EX045'+this.tot+';'}
+  if(c==='SM')return'SM0'+String(Math.abs(this.f-7060000)<1500?150:18+(Math.random()*8|0)).padStart(3,'0')+';';
+  if(c==='RM'){if(!this.tx)return s.slice(0,3)+'000;';const g=this.f<6e6?0xf8:this.f<4e7?0xfc:0x100,T=swrTable([this.cal[g][1],...this.cal[g+2]]);return v==='5'?'RM5060;':'RM6'+String(T[Math.min(90,Math.floor(this.swr()*10)-10)]).padStart(3,'0')+';'}
+  return s===';'?'':'?;'}
+}
+/* ---- the sweep */
+let port=null,practice=false,running=false,stop=false,cur=null,ref=null,saved=[];
+async function withRadio(fn){const r=new Radio(port);let hit=0;
+ for(const b of[...new Set([withRadio.baud,38400,19200,9600,4800].filter(Boolean))]){try{await r.open(b)}catch(e){log(e.name+': '+e.message);throw new Fault("The adapter won't open. Close rfBurner and any logging program that uses it, then try again.")}
+  await r.put(';');await sleep(100);for(let i=0;i<2&&!hit;i++){r.q='';await r.put('ID;');const a=await r.get(0,400);if(/^ID058[0-3];$/.test(a||''))hit=b}if(hit)break;await r.close()}
+ if(!hit)throw new Fault("The radio didn't answer. Check that it's on and that the cable is in the CAT jack.");
+ withRadio.baud=hit;try{return await fn(r)}finally{await r.close()}}
+async function unkey(r){for(let i=0;i<12;i++){try{await r.put('TX0;');await sleep(40);if(await r.ask('TX;',/^TX\d;$/,0,1)==='TX0;')return true}catch(e){if(r.gone)break}await sleep(60)}return false}
+async function loudest(r,k){let m=0;for(let i=0;i<k;i++){m=Math.max(m,+(await r.ask('SM0;',/^SM0\d{3};$/)).slice(3,6));await sleep(45)}return m}
+const fa=k=>'FA'+String(Math.round(k*1000)).padStart(8,'0')+';';
+async function sweep(r,o,show){
+ const was={},i=await r.ask('IF;',/^IF\d{11}[+-]\d{4}[01][01][1-9A-D]\d[^;]*;$/);
+ if(i[21]!=='0')throw new Fault('The radio is on a memory channel. Press V/M to go back to the VFO, then start again.');
+ if(await r.ask('TX;',/^TX\d;$/)!=='TX0;')throw new Fault('The radio is already transmitting. Stop that first.');
+ was.md='MD0'+i[20]+';';was.xt=i[19];was.fa=await r.ask('FA;',/^FA\d{8};$/);was.pc=await r.ask('PC;',/^PC\d{3};$/);was.ac=(await r.ask('AC;',/^AC\d{3};$/))[4];was.ft=(await r.ask('FT;',/^FT\d;$/))[2];was.ex=await r.ask('EX045;',/^EX045\d\d;$/);
+ const a=0xf8+calAt(o.band),[,c0]=await r.peek(a),[c1,c2]=await r.peek(a+2);let c=[c0,c1,c2];o.sure=c0>25&&c1>c0+5&&c2>c1+5&&c2<220;if(!o.sure)c=[60,90,128];log('SWR alignment: '+[c0,c1,c2]+(o.sure?'':', not plausible, using the standard values'));const T=swrTable(c);
+ const pts=[];let down=true,err=null;
+ try{
+  await r.set('EX04501;','EX045;','EX04501;');if(was.ft==='1')await r.set('FT2;','FT;','FT0;');if(was.xt==='1')await r.put('XT0;');
+  await r.set(fa(o.list[0]),'FA;',fa(o.list[0]));await sleep(120);was.ac2=(await r.ask('AC;',/^AC\d{3};$/))[4];await r.set('MD06;','MD0;','MD06;');await r.set('AC000;','AC;','AC000;');await r.set('PC005;','PC;','PC005;');
+  const hear=[];for(const k of o.list){if(stop)break;show('Listening',hear.length,o.list.length);await r.set(fa(k),'FA;',fa(k));await sleep(90);hear.push(await loudest(r,2))}
+  const quiet=[...hear].sort((p,q)=>p-q)[hear.length>>2]??0,busy=quiet+24;log(`Band noise reads ${quiet}. Anything over ${busy} counts as a signal`);
+  let weak=0;
+  for(const k0 of o.list){if(stop)break;show('Measuring',pts.length,o.list.length);let k=null;
+   for(const d of[0,1,-1,2,-2]){const t=k0+d;if(!o.segs.some(s=>t>=s[0]+EDGE&&t<=s[1]-EDGE))continue;await r.set(fa(t),'FA;',fa(t));await sleep(90);if(await loudest(r,5)<=busy){k=t;break}}
+   if(stop)break;if(k===null){pts.push([k0,null,'in use']);log(k0+' kHz: in use, skipped');continue}
+   if(await r.ask('AC;',/^AC\d{3};$/)!=='AC000;'){await r.set('AC000;','AC;','AC000;');await sleep(300)}if(await r.ask('PC;',/^PC\d{3};$/)!=='PC005;')await r.set('PC005;','PC;','PC005;');let v=[],po=0;
+   try{down=false;await r.put('TX1;');await sleep(170);if(await r.ask('TX;',/^TX\d;$/)!=='TX1;')throw new Fault("The radio wouldn't transmit. Check its display for a lock or a warning.");
+    for(let j=0;j<5;j++){if(stop)break;po=Math.max(po,+(await r.ask('RM5;',/^RM5\d{3};$/)).slice(3,6));v.push(+(await r.ask('RM6;',/^RM6\d{3};$/)).slice(3,6));await sleep(20)}}
+   finally{down=await unkey(r);if(!down)throw new Fault('STUCK')}
+   if(!v.length)break;v.sort((p,q)=>p-q);if(po<1){pts.push([k,null,'no power']);if(++weak>2)throw new Fault('The radio is sending no power here, so there is nothing to measure.');continue}weak=0;
+   const s=toSwr(v[v.length>>1],T);pts.push([k,Math.round(s*10)/10,'']);log(`${k} kHz: SWR ${s.toFixed(1)}, meter ${v.join(' ')}, power meter ${po}`);show('Measuring',pts.length,o.list.length,pts);await sleep(120)}
+ }catch(e){err=e}
+ if(!down)down=await unkey(r);
+ const on=v=>v==='0'?'0':'1',left=[];for(const[n,s,q,w]of[...was.ac2?[['tuner',`AC00${on(was.ac2)};`,'AC;',`AC00${on(was.ac2)};`]]:[],['power',was.pc,'PC;',was.pc],['frequency',was.fa,'FA;',was.fa],['mode',was.md,'MD0;',was.md],['split',was.ft==='1'?'FT3;':'FT2;','FT;',`FT${was.ft};`],['tuner',`AC00${on(was.ac)};`,'AC;',`AC00${on(was.ac)};`],['transmit time-out (menu 45)',was.ex,'EX045;',was.ex]])try{await r.set(s,q,w)}catch(e){if(!left.includes(n))left.push(n)}
+ if(was.xt==='1')try{await r.put('XT1;')}catch{left.push('transmit clarifier')}
+ if(!down||err?.message==='STUCK')err=new Fault('CHECK THE RADIO NOW. It may still be transmitting. Turn it off if it is. Otherwise it stops by itself within a minute.');
+ return{pts,err,left}}
+/* ---- screen */
+const say=(h,bad)=>{const m=$('msg');m.hidden=!h;m.className='note'+(bad?' bad':'');m.innerHTML=h||''};
+const segs=()=>{const b=$('band').value,l=$('lic').value;if(!l||!b)return null;if(l!=='own')return LIC[l][b];const s=ALL[b][0],lo=Math.round(+$('lo').value),hi=Math.round(+$('hi').value),max={80:3900,160:2000,40:7300,6:54000}[b]??s[1];return lo>=s[0]&&hi<=Math.min(s[1],max)&&hi-lo>=10?[[lo,hi]]:null};
+function bands(){const l=$('lic').value,t=l==='own'||!l?ALL:LIC[l],was=$('band').value;$('band').innerHTML=Object.keys(t).sort((a,b)=>b-a).map(b=>`<option value="${b}">${b} m</option>`).join('');$('band').value=t[was]?was:t[40]?'40':Object.keys(t)[0];own()}
+function own(){const o=$('lic').value==='own';document.querySelectorAll('.own').forEach(e=>e.hidden=!o);const s=ALL[$('band').value]?.[0];if(s){$('lo').value=s[0];$('hi').value=$('band').value==='80'?3800:$('band').value==='40'?7200:s[1]}ready()}
+function ready(){const s=segs(),p=s&&points(s,+$('n').value);$('start').disabled=running||!p?.length||!$('sure').checked;$('plan').textContent=!$('lic').value?'Choose your license first.':!p?'Check the limits. They must be inside the band.':`${p.length} points, about ${Math.max(10,Math.round(p.length*2/5)*5)} seconds, at 5 W.`;
+ for(const e of document.querySelectorAll('#setup select,#setup input'))e.disabled=running;$('connect').disabled=$('practice').disabled=running}
+const mhz=k=>(k/1000).toFixed(3),good=s=>s.pts.filter(p=>p[1]!==null);
+function facts(s){const g=good(s);if(!g.length)return null;const m=Math.min(...g.map(p=>p[1])),b=g.filter(p=>p[1]===m),at=b[b.length>>1][0];let i=g.findIndex(p=>p[0]===at),a=i,z=i;while(a>0&&g[a-1][1]<=2)a--;while(z<g.length-1&&g[z+1][1]<=2)z++;return{m,at,lo:g[a][0],hi:g[z][0],ok:m<=2,step:g.length>1?(g.at(-1)[0]-g[0][0])/(g.length-1):0}}
+function draw(){
+ const s=cur;$('result').hidden=!s||!good(s).length;if($('result').hidden)return;const W=1000,H=420,L=52,R=16,T=16,B=40,g=good(s),x0=Math.min(s.pts[0][0],ref?.pts[0][0]??1e9),x1=Math.max(s.pts.at(-1)[0],ref?.pts.at(-1)[0]??0)+.001,X=k=>L+(k-x0)/(x1-x0)*(W-L-R),Y=v=>T+(5-Math.min(5,v))/4*(H-T-B);
+ const line=q=>{let d='',pen=0,last=0;const gap=(q.pts.at(-1)[0]-q.pts[0][0])/Math.max(4,q.pts.length-1)*2.5;for(const p of q.pts){if(p[1]===null){pen=0;continue}d+=(pen&&p[0]-last<gap?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1);pen=1;last=p[0]}return d};
+ const st=[1,2,5,10,20,50,100,200,500,1000].find(t=>(x1-x0)/t<=7)||1000;let t='';for(let k=Math.ceil(x0/st)*st;k<=x1;k+=st)t+=`<text x="${X(k)}" y="${H-12}" text-anchor="middle">${(k/1000).toFixed(st<10?3:2)}</text>`;
+ $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="SWR against frequency. The readings are in the table below."><rect x="${L}" y="${Y(2)}" width="${W-L-R}" height="${Y(1)-Y(2)}" fill="var(--soft)"/>${[1,2,3,4,5].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L-10}" y="${Y(v)+5}" text-anchor="end">${v===5?'5+':v}</text>`).join('')}${t}${ref?`<path d="${line(ref)}" fill="none" stroke="var(--old)" stroke-width="2.5" stroke-dasharray="7 6"/>`:''}<path d="${line(s)}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round"/>${g.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/>`).join('')}<line id="cross" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/></svg><div class="tip" id="tip" hidden></div>`;
+ const v=$('chart').firstChild,near=(q,k)=>good(q).reduce((a,p)=>Math.abs(p[0]-k)<Math.abs(a[0]-k)?p:a);
+ v.onpointermove=e=>{const b=v.getBoundingClientRect(),k=x0+((e.clientX-b.left)/b.width*W-L)/(W-L-R)*(x1-x0),p=near(s,k),c=v.querySelector('#cross'),tip=$('tip');c.setAttribute('x1',X(p[0]));c.setAttribute('x2',X(p[0]));c.setAttribute('visibility','visible');tip.hidden=false;let h=`<b>${mhz(p[0])} MHz</b><br>SWR ${num(p[1])}`;if(ref&&good(ref).length){const o=near(ref,p[0]);h+=`<br>Earlier: ${num(o[1])}`}tip.innerHTML=h;const px=X(p[0])/W*b.width;tip.style.top='8px';tip.style.left=Math.max(0,Math.min(b.width-tip.offsetWidth,px+(px>b.width/2?-tip.offsetWidth-12:12)))+'px'};
+ v.onpointerleave=()=>{$('tip').hidden=true;v.querySelector('#cross').setAttribute('visibility','hidden')};
+ const f=facts(s),skip=s.pts.filter(p=>p[1]===null).length;let h=`<b class="big">${f.m>=5?'SWR is 5 or more everywhere':`Lowest SWR ${f.m.toFixed(1)} at ${mhz(f.at)} MHz`}</b><p>${f.ok?`2 to 1 or better from ${mhz(f.lo)} to ${mhz(f.hi)} MHz${f.lo===g[0][0]&&f.hi===g.at(-1)[0]?', everything that was measured':''}.`:'It never gets down to 2 to 1 on this band.'}${skip?` ${skip} point${skip>1?'s were':' was'} skipped.`:''}</p>`;
+ if(ref){const o=facts(ref);if(o){const d=f.at-o.at,far=Math.abs(d)>Math.max(f.step,o.step)*1.5,w=f.m-o.m;h+=`<p>Compared with ${esc(title(ref))}: ${far?`the lowest point moved ${d<0?'down':'up'} by ${Math.abs(Math.round(d))} kHz`:'the lowest point is in about the same place'}, and the lowest SWR ${Math.abs(w)<.15?'is about the same':`went from ${o.m.toFixed(1)} to ${f.m.toFixed(1)}`}.</p>`}}
+ if(s.sure===false)h+="<p>This radio's own SWR alignment couldn't be read properly, so the standard values were used. The numbers are less exact.</p>";
+ $('say').innerHTML=h;$('key').innerHTML=ref?`<span><i></i>${esc(title(s))}</span><span><i class="o"></i>${esc(title(ref))}</span>`:`<span class="dim">${esc(title(s))}</span>`;
+ $('table').innerHTML='<table><tr><th>MHz</th><th>SWR</th></tr>'+s.pts.map(p=>`<tr><td>${mhz(p[0])}</td><td>${p[1]===null?p[2]:num(p[1])}</td></tr>`).join('')+'</table>'}
+const num=v=>v>=5?'5 or more':v.toFixed(1),title=s=>`${s.name?s.name+', ':''}${s.band} m, ${new Date(s.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${s.practice?' (practice)':''}`;
+function list(){$('old').hidden=!saved.length&&$('setup').hidden;$('list').innerHTML=saved.map((s,i)=>`<li><span>${esc(title(s))}</span><button class="b" data-a="see" data-i="${i}">Show</button>${cur&&cur!==s&&cur.band===s.band?`<button class="b" data-a="cmp" data-i="${i}">${ref===s?'Stop comparing':'Compare'}</button>`:''}<button class="b" data-a="csv" data-i="${i}">CSV</button><button class="b" data-a="del" data-i="${i}">Delete</button></li>`).join('')||'<li class="dim">None yet.</li>'}
+const keep=()=>{try{localStorage.setItem('ftdx1200-sweeps',JSON.stringify(saved))}catch{say("This browser wouldn't save the sweep. Use \"Save all to a file\" if you want to keep it.")}},file=(t,n,y)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:y}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
+const valid=s=>s&&typeof s.t==='number'&&ALL[s.band]&&Array.isArray(s.pts)&&s.pts.length>0&&s.pts.every(p=>Array.isArray(p)&&typeof p[0]==='number'&&(p[1]===null||typeof p[1]==='number'));
+async function connect(){if(running)return;say('Looking for the radio.');try{const v=await withRadio(async r=>({ver:await r.ask('VERAH058H;',/^VER [^;]*;$/),an:await r.ask('AN0;',/^AN0\d\d;$/)}));$('radio').textContent=`FTDX1200, antenna ${v.an[3]}${practice?', practice':''}`;log(v.ver);$('setup').hidden=false;list();
+  say(practice?'Practice mode. No radio is being touched.':/MV01-14/.test(v.ver)?'':'This was worked out for MAIN 01-14, and your radio has another version. The SWR numbers may be wrong.')}catch(e){port=null;say(esc(e instanceof Fault?e.message:e.name+': '+e.message),1)}}
+$('connect').onclick=async()=>{if(!('serial'in navigator))return say('This browser can’t use a serial cable. Open this page in Chrome or Edge on a computer.',1);practice=false;try{port=await navigator.serial.requestPort()}catch{return}withRadio.baud=0;connect()};
+$('practice').onclick=()=>{practice=true;port=new Practice();withRadio.baud=0;connect()};
+$('start').onclick=async()=>{if(running){stop=true;$('start').textContent='Stopping';return}
+ const s=segs(),o={band:+$('band').value,segs:s,list:points(s,+$('n').value),watts:'005'},name=$('name').value.trim();running=true;stop=false;ready();$('start').disabled=false;$('start').textContent='Stop';$('start').classList.add('stop');cur=ref=null;draw();list();
+ const meta={t:Date.now(),band:o.band,name,watts:+o.watts,practice};let n;
+ try{n=await withRadio(r=>sweep(r,o,(w,a,b,p)=>{say(`<b>${w}</b> ${Math.min(a+1,b)} of ${b}. Press Esc to stop.`);if(p){cur={...meta,pts:p};draw()}}))}catch(e){n={pts:[],err:e,left:[]}}
+ running=false;$('start').textContent='Start sweep';$('start').classList.remove('stop');$('sure').checked=false;ready();
+ if(good(n).length){cur={...meta,pts:n.pts.sort((a,b)=>a[0]-b[0]),sure:o.sure};ref=saved.find(q=>q.band===cur.band&&q.name===cur.name&&!!q.practice===practice)||null;saved.unshift(cur);keep()}draw();list();
+ const e=n.err,bits=[];if(e)bits.push('<b>'+esc(e instanceof Fault?e.message:e.message||e.name)+'</b>');else bits.push(stop?'Stopped.':'Finished.');if(n.left.length)bits.push('Please check these on the radio, because they may not have been put back: '+n.left.join(', ')+'.');else if(!e||e.message!=='')bits.push('The radio is back on its earlier settings.');if(good(n).length&&!practice&&!/CHECK/.test(e?.message))bits.push('Send your call sign now to identify.');
+ if(e&&/CHECK THE RADIO|cable/.test(e.message)&&n.left.length===0&&!/CHECK/.test(e.message))bits.splice(1,1,'If it was transmitting, it stops within a minute. Check its settings, including menu 45.');say(bits.join(' '),!!e||n.left.length>0)};
+$('lic').onchange=()=>{try{localStorage.setItem('ftdx1200-lic',$('lic').value)}catch{}bands()};$('band').onchange=own;for(const i of['lo','hi','n','sure'])$(i).oninput=ready;
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b||running)return;const s=saved[b.dataset.i];if(b.dataset.a==='see'){cur=s;ref=null}else if(b.dataset.a==='cmp')ref=ref===s?null:s;else if(b.dataset.a==='csv')return file('kHz,SWR\n'+s.pts.map(p=>p[0]+','+(p[1]??'')).join('\n')+'\n',`sweep_${s.band}m_${new Date(s.t).toISOString().slice(0,16).replace(/[:T]/g,'-')}.csv`,'text/csv');else if(confirm('Delete this sweep?')){saved.splice(saved.indexOf(s),1);if(cur===s)cur=null;if(ref===s)ref=null;keep()}draw();list()};
+$('save').onclick=()=>file(JSON.stringify({sweeps:saved}),'ftdx1200_sweeps.json','application/json');$('load').onclick=()=>$('pick').click();$('pick').onchange=async()=>{const f=$('pick').files[0];$('pick').value='';if(!f)return;try{const a=JSON.parse(await f.text()).sweeps.filter(valid);for(const s of a)if(!saved.some(q=>q.t===s.t&&q.band===s.band))saved.push(s);saved.sort((p,q)=>q.t-p.t);keep();list()}catch{say("That file isn't a saved sweep file.",1)}};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&running)stop=true});document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){stop=true;log('The page was hidden, so the sweep was stopped')}});addEventListener('beforeunload',e=>{if(running){stop=true;e.preventDefault()}});
+try{saved=(JSON.parse(localStorage.getItem('ftdx1200-sweeps'))||[]).filter(valid);$('lic').value=localStorage.getItem('ftdx1200-lic')||''}catch{}bands();if(saved.length){cur=saved[0];draw();list();$('old').hidden=false}
+</script></body></html>

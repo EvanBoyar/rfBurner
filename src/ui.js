@@ -71,7 +71,7 @@ function draw(html,bad){
   document.title=(h?.textContent||'')+' · rfBurner';
   $('btn-hidden').hidden=!shown;for(const e of document.querySelectorAll('[data-hidden]'))e.hidden=!shown;
   awake.check();awake.show();
-  $('btn-practice').hidden=S.practice||S.queue.length>0;for(const b of['btn-practice','btn-leave','btn-menus','btn-settings','btn-hidden'])$(b).disabled=busy;
+  $('btn-practice').hidden=S.practice||S.queue.length>0;for(const b of['btn-practice','btn-leave','btn-menus','btn-settings','btn-hidden','btn-sweep'])$(b).disabled=busy;
   for(const b of['btn-on','btn-off'])$(b).disabled=busy||!!S.now||midway();
 }
 const head=(h,lead)=>`<div><h2>${h}</h2>${lead?`<p class="lead">${lead}</p>`:''}</div>`;
@@ -541,6 +541,7 @@ async function practice(on){
 }
 $('btn-practice').onclick=()=>practice(true);$('btn-leave').onclick=()=>practice(false);$('btn-on').onclick=()=>CAN||S.practice?openPower(true):0;$('btn-off').onclick=()=>CAN||S.practice?openPower(false):0;
 const more=on=>{document.querySelector('.rail').classList.toggle('open',on);$('btn-more').setAttribute('aria-expanded',on)};$('btn-more').onclick=()=>more($('btn-more').getAttribute('aria-expanded')!=='true');$('tools').addEventListener('click',e=>{if(e.target.closest('button'))more(false)});
+$('btn-sweep').onclick=()=>open(location.protocol==='file:'?'https://evanboyar.github.io/rfBurner/sweep.html':'sweep.html','_blank','noopener');
 $('btn-menus').onclick=()=>CAN||S.practice?openMenus():0;$('btn-settings').onclick=()=>CAN||S.practice?openHub():0;$('btn-hidden').onclick=()=>CAN||S.practice?openHidden():0;
 $('show-hidden').checked=shown;$('show-hidden').onchange=e=>{shown=e.target.checked;memo_('hidden',shown?'1':'0');if(busy)return rail();if(!shown&&S.step==='hidden'){doing.leave();return}const f=S.step==='gate'?null:S.step;if(f==='hidden'||!f)return;$('btn-hidden').hidden=!shown;for(const x of document.querySelectorAll('[data-hidden]'))x.hidden=!shown;if(S.queue.length&&!S.now&&!S.sub&&(now()==='reset'||PART[now()])&&!['fault','write','trouble'].includes(S.step))step(S.note)};
 view.addEventListener('input',e=>{if(e.target.dataset.menu)e.target.setCustomValidity('');if(e.target.id==='mfind'){S.mfind=e.target.value;$('msheet').innerHTML=menuRows();$('msheet').scrollTop=0;menuButton()}if(e.target.id!=='oath')return;const v=e.target.value.replace(/\s+/g,' ').replace(/^ | $/g,(m,i)=>i?m:''),i=[...OATH].findIndex((c,k)=>v[k]!==c),ok=v.trimEnd()===OATH;
