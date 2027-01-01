@@ -142,11 +142,12 @@ const RADIOS={'0460':'FTDX3000','0462':'FTDX3000','0310':'FT-950','0251':'FT-200
 const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 /* The only commands this app may ever send to a running radio. None of them can key the transmitter.
    The front panel controls (panel.js) have a list of their own, and what can transmit needs cat.tx, which only the switch in Menu settings sets.
+   The antenna sweep (sweep.js) has a third list, which works only while a sweep is running.
    JP, ZZ, DT, SPR, and SPW are not in Yaesu's manual. */
 const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
 class Cat{
   constructor(link){this.link=link}
-  put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p)))))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
+  put(s){const p=s.slice(0,-1);if(!ALLOWED.test(s)&&!(this.panel&&s.endsWith(';')&&(PANEL_OK.test(p)||(this.tx===true&&PANEL_TX.test(p))))&&!(this.sweep===true&&s.endsWith(';')&&SWEEP_OK.test(p)))throw new Error('command not allowed: '+s.slice(0,3));return this.link.send(enc(s))}
   async line(ms=900,done){let s='';const end=clock()+ms;for(;;){const b=await this.link.byte(end-clock());if(b===null)return s||null;s+=String.fromCharCode(b);if(b===59||done?.(s))return s}}
   async sync(){                                        // after any doubt: clear the line and make sure the radio is listening
     for(let i=0;i<4;i++){await sleep(120);this.link.q.length=0;await this.put(';');await sleep(120);this.link.q.length=0;await this.put('ID;');if(/^ID058[0-3];$/.test(await this.line()||''))return}

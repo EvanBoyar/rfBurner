@@ -33,7 +33,7 @@ const PART={
     foot:'',cells:168}};
 const PARTS=['main','dsp','tft'];
 const S={step:'file',sub:'',files:{},bad:[],info:undefined,port:null,baud:0,practice:false,plan:new Set,queue:[],qi:-1,backup:null,written:{},note:'',good:'',now:'',fault:null,saved:null,shelf:[],book:null,tab:'menus',only:true,diff:null,exact:'none',result:null,job:null,via:PHONE&&'usb' in navigator?'usb':'serial',hid:null,want:null,first:null,menus:null,mset:{},mdefs:null,mraw:false,mfind:'',mgroup:'',monly:false,mdone:null,mtx:false,act:null};
-const TOOLS=['settings','hidden','menus','power'];               // screens that stand apart from the update
+const TOOLS=['settings','hidden','menus','power','sweep'];               // screens that stand apart from the update
 let busy=false,running=false;
 const memo_=(k,v)=>{try{if(v===undefined)return localStorage.getItem('rfburner-'+k);v===null?localStorage.removeItem('rfburner-'+k):localStorage.setItem('rfburner-'+k,v)}catch{return null}};   // small things this browser remembers
 let shown=memo_('hidden')==='1';                // are the hidden settings visible?
@@ -62,7 +62,7 @@ function rail(){
   document.querySelector('.rail').classList.toggle('long',it.length>5);const tick='<svg viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',at=it.findIndex(x=>x[2]==='now');
   $('path').innerHTML=it.map(([t,s,c],k)=>`<li class="${c}"${c==='now'?' aria-current="step"':''}><i aria-hidden="true">${c==='ok'?tick:k+1}</i><div><b>${t}${c==='ok'?'<em class="sr">, done</em>':''}</b><span>${esc(s)}</span></div></li>`).join('');
   $('where').textContent=at>=0?`Step ${at+1} of ${it.length}: ${it[at][0]}`:'';
-  for(const[b,s]of[['btn-menus','menus'],['btn-settings','settings'],['btn-hidden','hidden']])S.step===s?$(b).setAttribute('aria-current','page'):$(b).removeAttribute('aria-current');
+  for(const[b,s]of[['btn-menus','menus'],['btn-settings','settings'],['btn-hidden','hidden'],['btn-sweep','sweep']])S.step===s?$(b).setAttribute('aria-current','page'):$(b).removeAttribute('aria-current');
 }
 function draw(html,bad){
   view.innerHTML=html;$('stage').classList.toggle('bad',!!bad);$('practice').hidden=!S.practice;rail();$('stage').scrollTop=0;
@@ -469,7 +469,7 @@ Object.assign(tools,{
   async mforget(){S.mdefs=null;S.mset={};await forget('menus');log('Back to the built-in menu definitions');go('menus')}
 });
 /* Stop has to work while everything else is busy. */
-view.addEventListener('pointerdown',e=>{if(e.target.closest('[data-do=mstop]')&&S.act)S.act.stop=true});view.addEventListener('keydown',e=>{if(S.step==='menus'&&S.sub==='hold'&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();S.act.stop=true}});
+view.addEventListener('pointerdown',e=>{if(e.target.closest('[data-do=mstop]')&&S.act)S.act.stop=true});view.addEventListener('keydown',e=>{if(['menus','sweep'].includes(S.step)&&S.sub==='hold'&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();S.act.stop=true}});
 addEventListener('pagehide',()=>{if(S.sub==='hold'&&S.act)S.act.stop=true});document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.sub==='hold'&&S.act)S.act.stop=true});
 /* ---------------------------------------------------------------- power */
 /* Turns the radio on and does nothing else. Returns what went wrong, if anything. */
@@ -541,7 +541,6 @@ async function practice(on){
 }
 $('btn-practice').onclick=()=>practice(true);$('btn-leave').onclick=()=>practice(false);$('btn-on').onclick=()=>CAN||S.practice?openPower(true):0;$('btn-off').onclick=()=>CAN||S.practice?openPower(false):0;
 const more=on=>{document.querySelector('.rail').classList.toggle('open',on);$('btn-more').setAttribute('aria-expanded',on)};$('btn-more').onclick=()=>more($('btn-more').getAttribute('aria-expanded')!=='true');$('tools').addEventListener('click',e=>{if(e.target.closest('button'))more(false)});
-$('btn-sweep').onclick=()=>open(location.protocol==='file:'?'https://evanboyar.github.io/rfBurner/sweep.html':'sweep.html','_blank','noopener');
 $('btn-menus').onclick=()=>CAN||S.practice?openMenus():0;$('btn-settings').onclick=()=>CAN||S.practice?openHub():0;$('btn-hidden').onclick=()=>CAN||S.practice?openHidden():0;
 $('show-hidden').checked=shown;$('show-hidden').onchange=e=>{shown=e.target.checked;memo_('hidden',shown?'1':'0');if(busy)return rail();if(!shown&&S.step==='hidden'){doing.leave();return}const f=S.step==='gate'?null:S.step;if(f==='hidden'||!f)return;$('btn-hidden').hidden=!shown;for(const x of document.querySelectorAll('[data-hidden]'))x.hidden=!shown;if(S.queue.length&&!S.now&&!S.sub&&(now()==='reset'||PART[now()])&&!['fault','write','trouble'].includes(S.step))step(S.note)};
 view.addEventListener('input',e=>{if(e.target.dataset.menu)e.target.setCustomValidity('');if(e.target.id==='mfind'){S.mfind=e.target.value;$('msheet').innerHTML=menuRows();$('msheet').scrollTop=0;menuButton()}if(e.target.id!=='oath')return;const v=e.target.value.replace(/\s+/g,' ').replace(/^ | $/g,(m,i)=>i?m:''),i=[...OATH].findIndex((c,k)=>v[k]!==c),ok=v.trimEnd()===OATH;
@@ -564,5 +563,6 @@ for(const t of['dragenter','dragover','dragleave','drop'])addEventListener(t,asy
 addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
 log('Started. '+navigator.userAgent);
 async function begin(){const[s,b,j,m]=[await recall('files'),await recall('backups'),await recall('job'),await recall('menus')];if(m)try{S.mdefs=openDefs(m)}catch(e){log('Saved menu definitions: '+e.message)}S.saved=s&&Object.keys(s).length?s:null;S.shelf=b||[];
-  const q=j?.queue?.[j.qi];if(CAN&&j?.began&&(PART[q]||q==='reset'||q==='restore')){S.job=j;go('resume')}else go(CAN?'file':'browser')}
+  const q=j?.queue?.[j.qi];if(CAN&&j?.began&&(PART[q]||q==='reset'||q==='restore')){S.job=j;go('resume')}else go(CAN?'file':'browser');
+  if(location.hash==='#sweep'&&S.step==='file'){history.replaceState(history.state,'',location.pathname+location.search);openSweep()}}
 if(memo_('agreed'))begin();else go('gate');

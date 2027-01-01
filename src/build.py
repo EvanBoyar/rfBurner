@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts everything in src/ into index.html, and src/sweep.html into sweep.html. Needs only Python 3."""
+"""Puts everything in src/ into one file, index.html. Needs only Python 3."""
 import base64, json, pathlib
 
 src = pathlib.Path(__file__).resolve().parent
@@ -16,9 +16,8 @@ for family, stem, weights in (("Barlow", "barlow", (500, 600)),
 page = read("page.html") + "\n"
 page = page.replace("/*STYLE*/", read("style.css").replace("/*FONTS*/", fonts) + "\n")
 page = page.replace("/*MENUS*/", "const STOCK_TEXT=" + json.dumps(json.dumps(json.loads(read("menus.json")), ensure_ascii=False, separators=(",", ":")), ensure_ascii=False).replace("</", "<\\/") + ";")
-for mark, name in (("/*CORE*/", "core.js"), ("/*PANEL*/", "panel.js"), ("/*USB*/", "usb.js"), ("/*PRACTICE*/", "practice.js"), ("/*UI*/", "ui.js")):
+for mark, name in (("/*CORE*/", "core.js"), ("/*PANEL*/", "panel.js"), ("/*USB*/", "usb.js"), ("/*PRACTICE*/", "practice.js"), ("/*UI*/", "ui.js"), ("/*SWEEP*/", "sweep.js")):
     page = page.replace(mark, read(name))
 
 (src.parent / "index.html").write_text(page, encoding="utf-8")
 print(f"index.html: {len(page) // 1024} KB")
-(src.parent / "sweep.html").write_text(read("sweep.html").replace("/*FONTS*/", fonts) + "\n", encoding="utf-8")
