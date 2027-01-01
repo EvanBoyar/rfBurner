@@ -1,6 +1,6 @@
 # rfBurner
 
-rfBurner updates the firmware of a Yaesu FTDX1200 from a web page. It runs in Chrome on a Mac, Linux or Windows computer, or on an Android phone, and there is nothing to install.
+rfBurner updates the firmware of a Yaesu FTDX1200 from a web page. It runs in Chrome on a Mac, Linux, or Windows computer, or on an Android phone, and there is nothing to install.
 
 **Open it: https://evanboyar.github.io/rfBurner/**
 
@@ -10,9 +10,9 @@ rfBurner has not been tried on a real radio yet. It has only been run against si
 
 ## What it does
 
-- **Updates MAIN, DSP and TFT.** Drop in Yaesu's zip, or a single `.SFL`, `.dat` or `.bin` file. The app checks each part, reads which versions the radio has, and ticks what is out of date.
+- **Updates MAIN, DSP, and TFT.** Drop in Yaesu's zip, or a single `.SFL`, `.dat`, or `.bin` file. The app checks each part, reads which versions the radio has, and ticks what is out of date.
 - **Changes the settings.** Read all 196 menus and the front panel controls into a list you can search, change as many as you like, and write them at once. Each one is read back, and you can undo them.
-- **Saves and restores settings.** A MAIN update resets the radio, so the app saves the menus, memories and keyer messages first and puts them back afterwards. You can also make and compare backups at any time.
+- **Saves and restores settings.** A MAIN update resets the radio, so the app saves the menus, memories, and keyer messages first and puts them back afterwards. You can also make and compare backups at any time.
 - **Picks up after an interruption.** If an update is cut off, reopen the page and carry on.
 - **Practice mode.** Try every step without a radio.
 
@@ -59,7 +59,7 @@ Yaesu's firmware has settings that its manual leaves out. Turn on **Show hidden 
 | --- | --- |
 | Transmit range | Normal, wider bands, all of HF and 6 m, or 1.8 to 56 MHz. A full reset sets it back to normal. |
 | Region | Selects one of eight sets of band limits. |
-| Power version | 100, 50 or 10 watts, matching the versions Yaesu sold. |
+| Power version | 100, 50, or 10 watts, matching the versions Yaesu sold. |
 | Clock on the display | Shows the time where the clarifier offset normally is. |
 | Extra SSB transmit filter | Uses a filter named TTBF when menu 104 is 3000WB. Its width is not known. |
 | Later squeeze on the keyer | With ELEKEY-B, ignores a squeezed dot paddle for the first dot-length of each dash. |
@@ -81,7 +81,7 @@ On any other MAIN version, 124 and 185 are shown as raw values.
 
 ### Front panel controls
 
-The same list has the controls that aren't menus: keyer, power, gains, filters, VFOs, mode, band, memory buttons and so on. They are described in `src/panel.js` and were checked against MAIN 01-14's own command code. Some work only in certain modes, and the list says so. The keyer switch, for example, works only in CW, and the radio always reports it as off in other modes.
+The same list has the controls that aren't menus: keyer, power, gains, filters, VFOs, mode, band, memory buttons, and so on. They are described in `src/panel.js` and were checked against MAIN 01-14's own command code. Some work only in certain modes, and the list says so. The keyer switch, for example, works only in CW, and the radio always reports it as off in other modes.
 
 **Turn radio on** and **Turn radio off** at the side of the page switch the radio, as long as its power supply is on. With the radio off, the first byte on the cable wakes its processor for about three seconds. `PS;` is then answered with `PS0;`, and `PS1;` turns it on.
 
@@ -90,7 +90,7 @@ The same list has the controls that aren't menus: keyer, power, gains, filters, 
 | PR, speech processor and mic equalizer | 1 is off, 2 is on | 0 is off, 1 is on |
 | MS, meter | 2 is not listed | 2 is PO |
 
-Whatever can transmit is marked. MOX, transmit by CAT, tuning, VOX and sending messages are hidden, and blocked, until **Show controls that transmit** is turned on. It is off each time the app opens. MOX and transmit by CAT stop when you press Stop, leave the page, or after 30 seconds, and the app checks that the radio stopped. Break-in is hidden with them, because a key press transmits while it is on. A search that would find something hidden says so.
+Whatever can transmit is marked. MOX, transmit by CAT, tuning, VOX, and sending messages are hidden, and blocked, until **Show controls that transmit** is turned on. It is off each time the app opens. MOX and transmit by CAT stop when you press Stop, leave the page, or after 30 seconds, and the app checks that the radio stopped. Break-in is hidden with them, because a key press transmits while it is on. A search that would find something hidden says so.
 
 ### Other firmware
 
@@ -99,10 +99,10 @@ A menu whose value doesn't fit its definition is shown as the plain value the ra
 To give other firmware proper names and values, choose **Open menu definitions** and open a file like `src/menus.json`. `main` lists the MAIN versions it is for; leave it empty to use it with any. Each menu has a `group`, a `name`, and one of these:
 
 - `"list": {"0": "OFF", "1": "ON"}`, or the name of a list under `lists`
-- `"range": [20, 4000, 20], "digits": 4`, for lowest, highest and step, with optional `"signed": true` and `"unit"`
+- `"range": [20, 4000, 20], "digits": 4`, for lowest, highest, and step, with optional `"signed": true` and `"unit"`
 - `"text": 12`, for text of that length
 
-`default`, `note` and `find` (extra search words) are optional. This makes a file from a MAIN firmware image, and says what is different from Yaesu's:
+`default`, `note`, and `find` (extra search words) are optional. This makes a file from a MAIN firmware image, and says what is different from Yaesu's:
 
 ```
 python3 tools/menus.py firmware.SFL menus.json --compare src/menus.json

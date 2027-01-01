@@ -40,7 +40,8 @@ let shown=memo_('hidden')==='1';                // are the hidden settings visib
 const view=$('view'),now=()=>S.queue[S.qi];
 const portName=()=>{const v=S.port?.getInfo?.()?.usbVendorId;return v===0x0403?'FTDI adapter':v===0x10c4?'Silicon Labs adapter (SCU-17 type)':v===0x067b?'Prolific adapter':'Serial adapter'};
 const plural=(n,w)=>`${n} ${n===1?w:w==='memory'?'memories':w+'s'}`;
-const counts=b=>`${plural(Object.keys(b.menus).length,'menu')}, ${plural(Object.keys(b.memories).length,'memory')} and ${plural(Object.keys(b.keyer).length,'keyer message')}`;
+const listed=(a,w='and')=>a.length<3?a.join(` ${w} `):`${a.slice(0,-1).join(', ')}, ${w} ${a.at(-1)}`;
+const counts=b=>`${plural(Object.keys(b.menus).length,'menu')}, ${plural(Object.keys(b.memories).length,'memory')}, and ${plural(Object.keys(b.keyer).length,'keyer message')}`;
 
 /* ---------------------------------------------------------------- what this browser remembers: Yaesu's original files, recent backups, an unfinished update */
 const store=(mode,fn)=>new Promise(res=>{try{const q=indexedDB.open('rfburner',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onerror=()=>res();q.onsuccess=()=>{const db=q.result,r=fn(db.transaction('f',mode).objectStore('f'));r.onsuccess=()=>{res(r.result);db.close()};r.onerror=()=>{res();db.close()}}}catch{res()}});
@@ -91,9 +92,9 @@ const screens={
     if(have.length)return draw(head(odd.length?(odd.length>1?"The app doesn't know some of these files":`The app doesn't know this ${PART[odd[0]].name} file`):have.length===3?'All three parts are here':`Found ${have.map(p=>PART[p].name).join(' and ')}`,
         odd.length?"It passed the checks, but it isn't a Yaesu release the app recognises. Firmware for other models can look almost the same.":'Each file passed its checks and matches Yaesu’s original release.')+
       `<div class="mid"><div class="found">${PARTS.map(p=>`<div${f[p]?'':' class="no"'}>${chip(PART[p].name,f[p]?f[p].version:'Not in this file')}</div>`).join('')}${S.bad.length?`<div class="msg" style="grid-column:1/-1">${S.bad.map(esc).join('<br>')}</div>`:''}</div></div>
-      <div style="display:grid;gap:18px">${odd.length?`<label class="sure"><input type="checkbox" data-sure><span>I know where ${odd.map(p=>esc(f[p].name)).join(' and ')} came from, and it is for the FTDX1200.</span></label>`:''}${acts(btn('usefile','Continue','go',odd.length?'disabled data-needs-sure':''),btn('pick','Choose another file','alt'))}</div>`);
-    draw(head('Choose the firmware','Use the zip you downloaded from Yaesu, or a single firmware file: .SFL for MAIN, .dat for DSP or .bin for TFT. The app checks each part it finds.')+
-      `<div class="mid"><div class="drop" id="drop">${chip('Firmware')}<div>${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:'<p class="lead" style="margin:0">Drop a .zip, .SFL, .dat or .bin here</p>'}${btn('pick','Choose a file')}</div></div></div>`+
+      <div style="display:grid;gap:18px">${odd.length?`<label class="sure"><input type="checkbox" data-sure><span>I know where ${listed(odd.map(p=>esc(f[p].name)))} came from, and it is for the FTDX1200.</span></label>`:''}${acts(btn('usefile','Continue','go',odd.length?'disabled data-needs-sure':''),btn('pick','Choose another file','alt'))}</div>`);
+    draw(head('Choose the firmware','Use the zip you downloaded from Yaesu, or a single firmware file: .SFL for MAIN, .dat for DSP, or .bin for TFT. The app checks each part it finds.')+
+      `<div class="mid"><div class="drop" id="drop">${chip('Firmware')}<div>${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:'<p class="lead" style="margin:0">Drop a .zip, .SFL, .dat, or .bin here</p>'}${btn('pick','Choose a file')}</div></div></div>`+
       acts(S.practice&&btn('fake','Use a pretend file','alt'),S.saved&&!S.practice&&btn('saved',`Use the copy saved here (${PARTS.filter(p=>S.saved[p]).map(p=>PART[p].name).join(', ')})`,'alt'),`<p class="small"><a href="${YAESU}">Get it from Yaesu</a>. On that page, choose “All current Firmware”.</p>`))},
   radio(){
     if(S.now)return draw(head(esc(S.now),'This takes a few seconds.')+`<div class="mid testing">${wire('')}</div>`+acts(btn('connect','Connect','go','disabled')));
@@ -126,7 +127,7 @@ const screens={
   check(){
     if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
     if(S.sub==='end'){const w=Object.entries(S.written),bad=w.filter(([p,v])=>S.info[p]!==v);
-      return draw(head(bad.length?'Something doesn’t match':'All done',bad.length?bad.map(([p,v])=>`The radio reports ${PART[p].name} ${S.info[p]||'nothing'}, but ${v} was written.`).join(' ')+' Turn it off and on, then check again.':`Your radio is running ${w.map(([p,v])=>`${PART[p].name} ${v}`).join(', ').replace(/, ([^,]*)$/,' and $1')}.${S.result?.left.length?' A few settings need setting by hand:':S.backup&&w.some(x=>x[0]==='main')&&S.result?' Your settings are back too.':''}`)+
+      return draw(head(bad.length?'Something doesn’t match':'All done',bad.length?bad.map(([p,v])=>`The radio reports ${PART[p].name} ${S.info[p]||'nothing'}, but ${v} was written.`).join(' ')+' Turn it off and on, then check again.':`Your radio is running ${listed(w.map(([p,v])=>`${PART[p].name} ${v}`))}.${S.result?.left.length?' A few settings need setting by hand:':S.backup&&w.some(x=>x[0]==='main')&&S.result?' Your settings are back too.':''}`)+
         `<div class="mid">${S.result?.left.length?leftovers():`<div class="found">${PARTS.map(p=>`<div${S.written[p]?'':' class="no"'}>${chip(PART[p].name,S.info[p]||'')}</div>`).join('')}</div>`}</div>`+acts(bad.length&&btn('final','Check again'),btn('restart',bad.length?'Start over':'Finish',bad.length?'alt':'go')))}
     draw(head(S.note?.h||'Turn the radio off and on',S.note?'':`${S.good} Press and hold POWER to turn it off, then turn it on as usual. The app then checks what it is running.`)+(S.note?notice(S.note.b):`<div class="mid"><div class="keys">${key('POWER','pw tap')}</div></div>`)+acts(btn('final','Check the radio')))},
   fault(){const f=S.fault,p=now(),P=PART[p],pct=Math.floor((f.at||0)*100);
@@ -138,7 +139,7 @@ const screens={
   settings(){
     if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
     if(S.sub==='read')return draw(head('Saving your settings','Nothing on the radio is changed. Leave it on.')+bars(['menus','Menus'],['memories','Memories and keyer'],['copy','Full copy of its settings memory'])+'<p class="small" id="left"></p>');
-    if(S.sub==='compare')return draw(head('Comparing with the radio','Nothing on the radio is changed.')+bars(['compare','Menus, memories and keyer'])+'<p class="small" id="left"></p>');
+    if(S.sub==='compare')return draw(head('Comparing with the radio','Nothing on the radio is changed.')+bars(['compare','Menus, memories, and keyer'])+'<p class="small" id="left"></p>');
     if(S.sub==='put')return draw(head('Putting your settings back','Leave the radio on.')+bars(...(S.exact==='yes'&&S.useExact?[['exact','Exact copy']]:[]),['menus','Menus'],['memories','Memories and keyer'])+'<p class="small" id="left"></p>');
     if(S.sub==='diff'){const d=S.diff,n=d.menus.length+d.memories.length+d.keyer.length;
       return draw(head(n?`${plural(n,'setting')} ${n===1?'is':'are'} different`:'The radio already matches this backup',n?'Putting them back changes only these. Memories that aren’t in the backup are left alone.':d.odd.length?'Some menus don’t exist in the same form on this MAIN version. They are left alone.':'')+
@@ -149,7 +150,7 @@ const screens={
     if(S.book)return draw(head(S.fresh?'Your settings are saved':'Settings backup',`${S.fresh?`The file is in your downloads folder. `:''}Made ${new Date(S.book.made).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}${S.book.radio.main?`, MAIN ${esc(S.book.radio.main)}`:''}. ${S.book.copy?'Includes a full copy of the settings memory and factory alignment.':''}`)+
       `<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs" role="tablist">${[['menus','Menus'],['memories','Memories'],['keyer','Keyer']].map(([k,t])=>`<button role="tab" aria-selected="${S.tab===k}" data-tab="${k}">${t}</button>`).join('')}${S.tab==='menus'?`<label><input type="checkbox" id="only" ${S.only?'checked':''}>Only what I changed from factory</label>`:''}</div><div class="sheet" tabindex="0" aria-label="${S.tab}">${sheet()}</div></div></div>`+
       acts(btn('compare','Compare with the radio'),btn('savebook','Save the file','alt'),btn('csv','Save memories as a spreadsheet','alt'),btn('shut','Close','alt')));
-    draw(head('Settings backup','Save every menu, memory and keyer message to a file. Put them back after a reset, or if you change your mind.')+
+    draw(head('Settings backup','Save every menu, memory, and keyer message to a file. Put them back after a reset, or if you change your mind.')+
       `<div class="mid"><div style="width:100%;max-width:900px">${S.note?`<div class="msg" role="alert" style="margin-bottom:16px">${esc(S.note)}</div>`:''}<div class="two"><button class="big" data-do="readnow"><b>Back up this radio</b><span>Radio on as usual, cable plugged in. Takes 1 to 5 minutes.</span></button><button class="big" data-do="openbook"><b>Open a backup</b><span>Look through it, compare it with the radio, or put it back.</span></button></div>${S.shelf.length?`<div class="list"><p class="small">Recent backups in this browser</p>${S.shelf.slice(0,4).map((b,k)=>`<button data-do="shelf" data-k="${k}">${new Date(b.made).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}: ${counts(b)}</button>`).join('')}</div>`:''}</div></div>`+acts(btn('leave','Back to updating','alt')))}
   ,hidden(){
     if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
@@ -380,7 +381,7 @@ const nameOf=k=>{const m=D(k);return isPanel(k)?`${m.g}: ${m.n}`:m?`${m.group}: 
 const told=(k,v)=>{const m=defOf(k),t=m&&meaning(m,v);return t===null||t===undefined||!m?v:t};
 const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b))||(!!m?.msg&&(m.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b)));
 const changes=()=>[...PANEL.map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPanel(k))].filter(k=>S.mset[k]!==undefined).map(k=>[isPanel(k)?k:+k,S.menus[k],S.mset[k]]);
-const inModes=s=>[...s].map(c=>MODES[c]).join(', ').replace(/, ([^,]*)$/,' or $1');
+const inModes=s=>listed([...s].map(c=>MODES[c]),'or');
 /* Why a control can't be used right now, if it can't. */
 const idle=k=>{const m=isPanel(k)&&PAN[k].modes,now=S.menus.MD0;return m&&now&&!m.includes(now)?`Only in ${inModes(m)}. The radio is in ${MODES[now]||'another mode'}`:''};
 const there=p=>p.does||p.hold||Object.hasOwn(S.menus,p.id),air=p=>p.g==='Transmits';

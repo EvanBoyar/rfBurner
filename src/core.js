@@ -89,7 +89,7 @@ async function unzip(b){
 async function findFirmware(b,name,got={},bad=[],depth=0){
   const base=name.split('/').pop();
   if(b[0]!==0x50||b[1]!==0x4b){
-    const k=KINDS.find(k=>k[0].test(base));if(!k)throw new Fault('This is not a firmware file for the FTDX1200. Choose the zip you downloaded from Yaesu, or a .SFL, .dat or .bin file from it.');
+    const k=KINDS.find(k=>k[0].test(base));if(!k)throw new Fault('This is not a firmware file for the FTDX1200. Choose the zip you downloaded from Yaesu, or a .SFL, .dat, or .bin file from it.');
     const f=await k[2](b,base),o=got[f.part];if(!o||f.version>o.version)got[f.part]=f;return{got,bad};
   }
   for(const f of (await unzip(b)).filter(f=>!/__MACOSX|\/$/.test(f.name))){
@@ -142,7 +142,7 @@ const RADIOS={'0460':'FTDX3000','0462':'FTDX3000','0310':'FT-950','0251':'FT-200
 const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 /* The only commands this app may ever send to a running radio. None of them can key the transmitter.
    The front panel controls (panel.js) have a list of their own, and what can transmit needs cat.tx, which only the switch in Menu settings sets.
-   JP, ZZ, DT, SPR and SPW are not in Yaesu's manual. */
+   JP, ZZ, DT, SPR, and SPW are not in Yaesu's manual. */
 const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
 class Cat{
   constructor(link){this.link=link}
@@ -224,7 +224,7 @@ async function findRadio(port,first){
       keep=true;return{cat,baud,id,main:ok(v?.[1]),dsp:ok(v?.[2]),tft:ok(v?.[3])};
     }finally{if(!keep)await link.close()}
   }
-  log('No answer at 38400, 4800, 9600 or 19200 baud');return null;
+  log('No answer at 38400, 4800, 9600, or 19200 baud');return null;
 }
 
 /* Turns the radio on. When it is off, with its power supply on, its processor sleeps until something arrives on the cable. It then listens
@@ -405,8 +405,8 @@ async function writeMenus(info,changes,stock,tick){
 async function spansFit(cat){for(const[a,h,l]of SPANS){const d=await cat.peek(a&~1);if(!d)return false;const b=d[a&1];if((h&&(b>>4<2||b>>4>7))||(l&&((b&15)<2||(b&15)>7)))return false}return true}
 
 /* ================================================================ hidden settings (MAIN 01-14)
-   Found in Yaesu's firmware and checked by running it. Two bytes at address 6 hold the transmit range, region and power version. */
-const RANGES=[[0x00,'Normal','Only the bands for the region below.'],[0x08,'Wider bands','1.8 to 2, 3.5 to 4, 7 to 7.5, 10 to 10.5, 14 to 14.5, 18 to 18.5, 21 to 21.5, 24.5 to 25, 28 to 30 and 50 to 54 MHz.'],[0x10,'All of HF, and 6 m','1.8 to 30 and 50 to 54 MHz.'],[0x18,'Everything','1.8 to 56 MHz with no gaps.']];
+   Found in Yaesu's firmware and checked by running it. Two bytes at address 6 hold the transmit range, region, and power version. */
+const RANGES=[[0x00,'Normal','Only the bands for the region below.'],[0x08,'Wider bands','1.8 to 2, 3.5 to 4, 7 to 7.5, 10 to 10.5, 14 to 14.5, 18 to 18.5, 21 to 21.5, 24.5 to 25, 28 to 30, and 50 to 54 MHz.'],[0x10,'All of HF, and 6 m','1.8 to 30 and 50 to 54 MHz.'],[0x18,'Everything','1.8 to 56 MHz with no gaps.']];
 const REGIONS=[['USA','160 m from 1.8, 80 m to 4.0, 40 m to 7.3, 6 m to 54'],['Japan','Same limits as the USA in this firmware'],['Region 2','80 m to 3.8, 60 m from 5.25 to 5.4065, 40 m to 7.2, 6 m to 52'],['Region 3','80 m to 3.8, 60 m from 5.3515 to 5.3665, 40 m to 7.2, 6 m to 52'],['Region 4','160 m from 1.83 to 1.85, 80 m to 3.8, 40 m to 7.1, 6 m to 52'],['Region 5','160 m from 1.82 to 1.85, 80 m to 3.8, 40 m to 7.1, 6 m to 52'],['Region 6','Same limits as the USA'],['Region 7','160 m to 1.825, 80 m from 3.5 to 3.55 and 3.79 to 3.8, 40 m to 7.1, 6 m to 54']];
 const POWERS=[[0x60,'100 watts'],[0x00,'50 watts'],[0x20,'10 watts, 20 on 6 m'],[0x40,'10 watts']];
 const SWITCHES=[[0x1cd,'Clock on the display','Shows the time where the clarifier offset normally is.'],[0x197,'Extra SSB transmit filter','When menu 104 SSB TX BPF is 3000WB, the radio uses a filter named TTBF instead. Its width is not known.'],[0x1a9,'Later squeeze on the keyer','With ELEKEY-B, a squeezed dot paddle is ignored for the first dot-length of each dash.']];
@@ -505,7 +505,7 @@ async function writeMain(port,f,tick){
     await okay(summed([0x3f,7,1,0x80,4,0x56,2,4,2]),2000,'Speed');
     await sleep(20);await link.close();await sleep(50);await link.open(38400,1);
     await okay([6],3000,'Speed check');
-    log('MAIN: processor type, clock and speed confirmed. Erasing');
+    log('MAIN: processor type, clock, and speed confirmed. Erasing');
     tick('erase',0);erased=true;await okay([0x40],60000*T,'Erase');
     await status(0x3f,'After erasing');await okay([0x4d],20000*T,'Blank check');await okay([0x43],5000*T,'Start writing');
     const n=f.data.length/UNIT;

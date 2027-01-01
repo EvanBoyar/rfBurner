@@ -1,8 +1,8 @@
 /* ================================================================ front panel controls
-   Everything the radio's knobs, buttons and arrow-key functions do that can be reached over CAT and isn't a numbered menu.
+   Everything the radio's knobs, buttons, and arrow-key functions do that can be reached over CAT and isn't a numbered menu.
    Values and modes were checked by running MAIN 01-14's own command code. It differs from the CAT manual in places: the speech
    processor and mic equalizer count from 0, not 1, and several commands are refused, or answer "off", in the wrong mode.
-   A setting has get (what to ask), rx (where the value is in the answer) and set (what to send). An action has does. tx marks what can transmit. */
+   A setting has get (what to ask), rx (where the value is in the answer), and set (what to send). An action has does. tx marks what can transmit. */
 const seq=(a,b,f,by=1)=>{const o={};for(let i=a;i<=b;i+=by){const[k,v]=f(i);o[k]=v}return o},dd=n=>String(n).padStart(2,'0');
 const ONOFF={0:'OFF',1:'ON'},TONES='67.0 69.3 71.9 74.4 77.0 79.7 82.5 85.4 88.5 91.5 94.8 97.4 100.0 103.5 107.2 110.9 114.8 118.8 123.0 127.3 131.8 136.5 141.3 146.2 151.4 156.7 159.8 162.2 165.5 167.9 171.3 173.8 177.3 179.9 183.5 186.2 189.9 192.8 196.6 199.5 203.5 206.5 210.7 218.1 225.7 229.1 233.6 241.8 250.3 254.1'.split(' ');
 const WIDE={ssb:{'00':'Default',...seq(9,25,i=>[dd(i),[1800,1950,2100,2200,2300,2400,2500,2600,2700,2800,2900,3000,3200,3400,3600,3800,4000][i-9]+' Hz'])},cw:{'00':'Default',...seq(10,16,i=>[dd(i),[500,800,1200,1400,1700,2000,2400][i-10]+' Hz'])}};
@@ -133,7 +133,7 @@ const plain=v=>v.replace(/}[^]*$/,'').trimEnd();
 function agrees(p,a,b){if(a===b)return true;if(a===null)return false;if(p.msg)return p.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b);if(p.near)return Math.abs(a-b)<p.near;return!!p.signed&&+a===+b}
 /* Sends one thing and says whether the radio objected. */
 async function tell(cat,s){cat.link.q.length=0;await cat.put(s+';');return(await cat.line(160))!=='?;'}
-/* Mode, band and VFO come first, because what the others accept depends on them. */
+/* Mode, band, and VFO come first, because what the others accept depends on them. */
 const FIRST=['VS','FR','FT','FA','FB','MD0','NA0'];
 async function writePanel(info,changes,tick){
   const{cat}=info,did=[],left=[];let i=0;cat.panel=true;const at=k=>{const x=FIRST.indexOf(k);return k==='AI'?99:x<0?50:x};

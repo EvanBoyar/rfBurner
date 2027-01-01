@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>rfBurner</title>
-<!-- rfBurner: updates the MAIN, DSP and TFT firmware of a Yaesu FTDX1200 over a serial cable, and backs up its settings.
+<!-- rfBurner: updates the MAIN, DSP, and TFT firmware of a Yaesu FTDX1200 over a serial cable, and backs up its settings.
      Provided as is, with absolutely no warranty. One file, nothing to install: open it in Chrome. It works offline and sends nothing anywhere.
      Contains no Yaesu firmware. The Barlow typeface is embedded under the SIL Open Font License 1.1. -->
 <style>
@@ -247,7 +247,7 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
   <h3>Using an Android phone</h3>
   <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. The app keeps the screen on during an update. Don't press the phone's power button or switch to another app until it finishes.</p>
   <h3>The radio won't turn on, or its display is blank</h3>
-  <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP or TFT without the radio answering first.</p>
+  <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP, or TFT without the radio answering first.</p>
   <h3>Faster backups</h3>
   <p>Set menu 039 CAT RATE to 38400 and turn the radio off and on. A full backup then takes a minute or two.</p>
   <h3>Changing settings</h3>
@@ -255,7 +255,7 @@ kbd{font:600 15px var(--head);background:#22262d;color:#fff;border-radius:5px;pa
   <h3>Turning the radio on and off</h3>
   <p>Use Turn radio on and Turn radio off at the side of the page, or at the top on a phone. Turning it on works only while its power supply is on, and takes a few seconds. Both are also in Radio settings. They are unavailable while a part is being updated.</p>
   <h3>Controls that transmit</h3>
-  <p>MOX, tuning, sending messages, VOX and break-in are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
+  <p>MOX, tuning, sending messages, VOX, and break-in are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
   <p>Some controls work only in certain modes. The keyer switch, for example, works only in CW. The list says so when the radio is in another mode.</p>
   <h3>Using other firmware</h3>
   <p>The app knows what the values mean on Yaesu's MAIN 01-14. A menu that doesn't fit is shown as the plain value the radio sends, and you can still change it. If your firmware comes with a menu definitions file, open it under Radio settings. The project's README says how to make one.</p>
@@ -360,7 +360,7 @@ async function unzip(b){
 async function findFirmware(b,name,got={},bad=[],depth=0){
   const base=name.split('/').pop();
   if(b[0]!==0x50||b[1]!==0x4b){
-    const k=KINDS.find(k=>k[0].test(base));if(!k)throw new Fault('This is not a firmware file for the FTDX1200. Choose the zip you downloaded from Yaesu, or a .SFL, .dat or .bin file from it.');
+    const k=KINDS.find(k=>k[0].test(base));if(!k)throw new Fault('This is not a firmware file for the FTDX1200. Choose the zip you downloaded from Yaesu, or a .SFL, .dat, or .bin file from it.');
     const f=await k[2](b,base),o=got[f.part];if(!o||f.version>o.version)got[f.part]=f;return{got,bad};
   }
   for(const f of (await unzip(b)).filter(f=>!/__MACOSX|\/$/.test(f.name))){
@@ -413,7 +413,7 @@ const RADIOS={'0460':'FTDX3000','0462':'FTDX3000','0310':'FT-950','0251':'FT-200
 const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 /* The only commands this app may ever send to a running radio. None of them can key the transmitter.
    The front panel controls (panel.js) have a list of their own, and what can transmit needs cat.tx, which only the switch in Menu settings sets.
-   JP, ZZ, DT, SPR and SPW are not in Yaesu's manual. */
+   JP, ZZ, DT, SPR, and SPW are not in Yaesu's manual. */
 const ALLOWED=/^(;|ID;|PS1?;|JP1200;|ZZPE12000[0124567];|DT1\d{6};|VERAH058H;|IF;|VM;|R[T][01];|XT[01];|EX\d{3}[^;]*;|MR\d{3};|MW\d{3}[^;]{21};|KM\d[^;]*;|SPR[^]{3};|SPW[^]{5};)$/;
 class Cat{
   constructor(link){this.link=link}
@@ -495,7 +495,7 @@ async function findRadio(port,first){
       keep=true;return{cat,baud,id,main:ok(v?.[1]),dsp:ok(v?.[2]),tft:ok(v?.[3])};
     }finally{if(!keep)await link.close()}
   }
-  log('No answer at 38400, 4800, 9600 or 19200 baud');return null;
+  log('No answer at 38400, 4800, 9600, or 19200 baud');return null;
 }
 
 /* Turns the radio on. When it is off, with its power supply on, its processor sleeps until something arrives on the cable. It then listens
@@ -676,8 +676,8 @@ async function writeMenus(info,changes,stock,tick){
 async function spansFit(cat){for(const[a,h,l]of SPANS){const d=await cat.peek(a&~1);if(!d)return false;const b=d[a&1];if((h&&(b>>4<2||b>>4>7))||(l&&((b&15)<2||(b&15)>7)))return false}return true}
 
 /* ================================================================ hidden settings (MAIN 01-14)
-   Found in Yaesu's firmware and checked by running it. Two bytes at address 6 hold the transmit range, region and power version. */
-const RANGES=[[0x00,'Normal','Only the bands for the region below.'],[0x08,'Wider bands','1.8 to 2, 3.5 to 4, 7 to 7.5, 10 to 10.5, 14 to 14.5, 18 to 18.5, 21 to 21.5, 24.5 to 25, 28 to 30 and 50 to 54 MHz.'],[0x10,'All of HF, and 6 m','1.8 to 30 and 50 to 54 MHz.'],[0x18,'Everything','1.8 to 56 MHz with no gaps.']];
+   Found in Yaesu's firmware and checked by running it. Two bytes at address 6 hold the transmit range, region, and power version. */
+const RANGES=[[0x00,'Normal','Only the bands for the region below.'],[0x08,'Wider bands','1.8 to 2, 3.5 to 4, 7 to 7.5, 10 to 10.5, 14 to 14.5, 18 to 18.5, 21 to 21.5, 24.5 to 25, 28 to 30, and 50 to 54 MHz.'],[0x10,'All of HF, and 6 m','1.8 to 30 and 50 to 54 MHz.'],[0x18,'Everything','1.8 to 56 MHz with no gaps.']];
 const REGIONS=[['USA','160 m from 1.8, 80 m to 4.0, 40 m to 7.3, 6 m to 54'],['Japan','Same limits as the USA in this firmware'],['Region 2','80 m to 3.8, 60 m from 5.25 to 5.4065, 40 m to 7.2, 6 m to 52'],['Region 3','80 m to 3.8, 60 m from 5.3515 to 5.3665, 40 m to 7.2, 6 m to 52'],['Region 4','160 m from 1.83 to 1.85, 80 m to 3.8, 40 m to 7.1, 6 m to 52'],['Region 5','160 m from 1.82 to 1.85, 80 m to 3.8, 40 m to 7.1, 6 m to 52'],['Region 6','Same limits as the USA'],['Region 7','160 m to 1.825, 80 m from 3.5 to 3.55 and 3.79 to 3.8, 40 m to 7.1, 6 m to 54']];
 const POWERS=[[0x60,'100 watts'],[0x00,'50 watts'],[0x20,'10 watts, 20 on 6 m'],[0x40,'10 watts']];
 const SWITCHES=[[0x1cd,'Clock on the display','Shows the time where the clarifier offset normally is.'],[0x197,'Extra SSB transmit filter','When menu 104 SSB TX BPF is 3000WB, the radio uses a filter named TTBF instead. Its width is not known.'],[0x1a9,'Later squeeze on the keyer','With ELEKEY-B, a squeezed dot paddle is ignored for the first dot-length of each dash.']];
@@ -776,7 +776,7 @@ async function writeMain(port,f,tick){
     await okay(summed([0x3f,7,1,0x80,4,0x56,2,4,2]),2000,'Speed');
     await sleep(20);await link.close();await sleep(50);await link.open(38400,1);
     await okay([6],3000,'Speed check');
-    log('MAIN: processor type, clock and speed confirmed. Erasing');
+    log('MAIN: processor type, clock, and speed confirmed. Erasing');
     tick('erase',0);erased=true;await okay([0x40],60000*T,'Erase');
     await status(0x3f,'After erasing');await okay([0x4d],20000*T,'Blank check');await okay([0x43],5000*T,'Start writing');
     const n=f.data.length/UNIT;
@@ -836,10 +836,10 @@ async function writeTft(port,f,tick){
   finally{await link.close()}
 }
 /* ================================================================ front panel controls
-   Everything the radio's knobs, buttons and arrow-key functions do that can be reached over CAT and isn't a numbered menu.
+   Everything the radio's knobs, buttons, and arrow-key functions do that can be reached over CAT and isn't a numbered menu.
    Values and modes were checked by running MAIN 01-14's own command code. It differs from the CAT manual in places: the speech
    processor and mic equalizer count from 0, not 1, and several commands are refused, or answer "off", in the wrong mode.
-   A setting has get (what to ask), rx (where the value is in the answer) and set (what to send). An action has does. tx marks what can transmit. */
+   A setting has get (what to ask), rx (where the value is in the answer), and set (what to send). An action has does. tx marks what can transmit. */
 const seq=(a,b,f,by=1)=>{const o={};for(let i=a;i<=b;i+=by){const[k,v]=f(i);o[k]=v}return o},dd=n=>String(n).padStart(2,'0');
 const ONOFF={0:'OFF',1:'ON'},TONES='67.0 69.3 71.9 74.4 77.0 79.7 82.5 85.4 88.5 91.5 94.8 97.4 100.0 103.5 107.2 110.9 114.8 118.8 123.0 127.3 131.8 136.5 141.3 146.2 151.4 156.7 159.8 162.2 165.5 167.9 171.3 173.8 177.3 179.9 183.5 186.2 189.9 192.8 196.6 199.5 203.5 206.5 210.7 218.1 225.7 229.1 233.6 241.8 250.3 254.1'.split(' ');
 const WIDE={ssb:{'00':'Default',...seq(9,25,i=>[dd(i),[1800,1950,2100,2200,2300,2400,2500,2600,2700,2800,2900,3000,3200,3400,3600,3800,4000][i-9]+' Hz'])},cw:{'00':'Default',...seq(10,16,i=>[dd(i),[500,800,1200,1400,1700,2000,2400][i-10]+' Hz'])}};
@@ -970,7 +970,7 @@ const plain=v=>v.replace(/}[^]*$/,'').trimEnd();
 function agrees(p,a,b){if(a===b)return true;if(a===null)return false;if(p.msg)return p.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b);if(p.near)return Math.abs(a-b)<p.near;return!!p.signed&&+a===+b}
 /* Sends one thing and says whether the radio objected. */
 async function tell(cat,s){cat.link.q.length=0;await cat.put(s+';');return(await cat.line(160))!=='?;'}
-/* Mode, band and VFO come first, because what the others accept depends on them. */
+/* Mode, band, and VFO come first, because what the others accept depends on them. */
 const FIRST=['VS','FR','FT','FA','FB','MD0','NA0'];
 async function writePanel(info,changes,tick){
   const{cat}=info,did=[],left=[];let i=0;cat.panel=true;const at=k=>{const x=FIRST.indexOf(k);return k==='AI'?99:x<0?50:x};
@@ -1145,7 +1145,8 @@ let shown=memo_('hidden')==='1';                // are the hidden settings visib
 const view=$('view'),now=()=>S.queue[S.qi];
 const portName=()=>{const v=S.port?.getInfo?.()?.usbVendorId;return v===0x0403?'FTDI adapter':v===0x10c4?'Silicon Labs adapter (SCU-17 type)':v===0x067b?'Prolific adapter':'Serial adapter'};
 const plural=(n,w)=>`${n} ${n===1?w:w==='memory'?'memories':w+'s'}`;
-const counts=b=>`${plural(Object.keys(b.menus).length,'menu')}, ${plural(Object.keys(b.memories).length,'memory')} and ${plural(Object.keys(b.keyer).length,'keyer message')}`;
+const listed=(a,w='and')=>a.length<3?a.join(` ${w} `):`${a.slice(0,-1).join(', ')}, ${w} ${a.at(-1)}`;
+const counts=b=>`${plural(Object.keys(b.menus).length,'menu')}, ${plural(Object.keys(b.memories).length,'memory')}, and ${plural(Object.keys(b.keyer).length,'keyer message')}`;
 
 /* ---------------------------------------------------------------- what this browser remembers: Yaesu's original files, recent backups, an unfinished update */
 const store=(mode,fn)=>new Promise(res=>{try{const q=indexedDB.open('rfburner',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onerror=()=>res();q.onsuccess=()=>{const db=q.result,r=fn(db.transaction('f',mode).objectStore('f'));r.onsuccess=()=>{res(r.result);db.close()};r.onerror=()=>{res();db.close()}}}catch{res()}});
@@ -1196,9 +1197,9 @@ const screens={
     if(have.length)return draw(head(odd.length?(odd.length>1?"The app doesn't know some of these files":`The app doesn't know this ${PART[odd[0]].name} file`):have.length===3?'All three parts are here':`Found ${have.map(p=>PART[p].name).join(' and ')}`,
         odd.length?"It passed the checks, but it isn't a Yaesu release the app recognises. Firmware for other models can look almost the same.":'Each file passed its checks and matches Yaesu’s original release.')+
       `<div class="mid"><div class="found">${PARTS.map(p=>`<div${f[p]?'':' class="no"'}>${chip(PART[p].name,f[p]?f[p].version:'Not in this file')}</div>`).join('')}${S.bad.length?`<div class="msg" style="grid-column:1/-1">${S.bad.map(esc).join('<br>')}</div>`:''}</div></div>
-      <div style="display:grid;gap:18px">${odd.length?`<label class="sure"><input type="checkbox" data-sure><span>I know where ${odd.map(p=>esc(f[p].name)).join(' and ')} came from, and it is for the FTDX1200.</span></label>`:''}${acts(btn('usefile','Continue','go',odd.length?'disabled data-needs-sure':''),btn('pick','Choose another file','alt'))}</div>`);
-    draw(head('Choose the firmware','Use the zip you downloaded from Yaesu, or a single firmware file: .SFL for MAIN, .dat for DSP or .bin for TFT. The app checks each part it finds.')+
-      `<div class="mid"><div class="drop" id="drop">${chip('Firmware')}<div>${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:'<p class="lead" style="margin:0">Drop a .zip, .SFL, .dat or .bin here</p>'}${btn('pick','Choose a file')}</div></div></div>`+
+      <div style="display:grid;gap:18px">${odd.length?`<label class="sure"><input type="checkbox" data-sure><span>I know where ${listed(odd.map(p=>esc(f[p].name)))} came from, and it is for the FTDX1200.</span></label>`:''}${acts(btn('usefile','Continue','go',odd.length?'disabled data-needs-sure':''),btn('pick','Choose another file','alt'))}</div>`);
+    draw(head('Choose the firmware','Use the zip you downloaded from Yaesu, or a single firmware file: .SFL for MAIN, .dat for DSP, or .bin for TFT. The app checks each part it finds.')+
+      `<div class="mid"><div class="drop" id="drop">${chip('Firmware')}<div>${S.note?`<div class="msg" role="alert">${esc(S.note)}</div>`:'<p class="lead" style="margin:0">Drop a .zip, .SFL, .dat, or .bin here</p>'}${btn('pick','Choose a file')}</div></div></div>`+
       acts(S.practice&&btn('fake','Use a pretend file','alt'),S.saved&&!S.practice&&btn('saved',`Use the copy saved here (${PARTS.filter(p=>S.saved[p]).map(p=>PART[p].name).join(', ')})`,'alt'),`<p class="small"><a href="${YAESU}">Get it from Yaesu</a>. On that page, choose “All current Firmware”.</p>`))},
   radio(){
     if(S.now)return draw(head(esc(S.now),'This takes a few seconds.')+`<div class="mid testing">${wire('')}</div>`+acts(btn('connect','Connect','go','disabled')));
@@ -1231,7 +1232,7 @@ const screens={
   check(){
     if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
     if(S.sub==='end'){const w=Object.entries(S.written),bad=w.filter(([p,v])=>S.info[p]!==v);
-      return draw(head(bad.length?'Something doesn’t match':'All done',bad.length?bad.map(([p,v])=>`The radio reports ${PART[p].name} ${S.info[p]||'nothing'}, but ${v} was written.`).join(' ')+' Turn it off and on, then check again.':`Your radio is running ${w.map(([p,v])=>`${PART[p].name} ${v}`).join(', ').replace(/, ([^,]*)$/,' and $1')}.${S.result?.left.length?' A few settings need setting by hand:':S.backup&&w.some(x=>x[0]==='main')&&S.result?' Your settings are back too.':''}`)+
+      return draw(head(bad.length?'Something doesn’t match':'All done',bad.length?bad.map(([p,v])=>`The radio reports ${PART[p].name} ${S.info[p]||'nothing'}, but ${v} was written.`).join(' ')+' Turn it off and on, then check again.':`Your radio is running ${listed(w.map(([p,v])=>`${PART[p].name} ${v}`))}.${S.result?.left.length?' A few settings need setting by hand:':S.backup&&w.some(x=>x[0]==='main')&&S.result?' Your settings are back too.':''}`)+
         `<div class="mid">${S.result?.left.length?leftovers():`<div class="found">${PARTS.map(p=>`<div${S.written[p]?'':' class="no"'}>${chip(PART[p].name,S.info[p]||'')}</div>`).join('')}</div>`}</div>`+acts(bad.length&&btn('final','Check again'),btn('restart',bad.length?'Start over':'Finish',bad.length?'alt':'go')))}
     draw(head(S.note?.h||'Turn the radio off and on',S.note?'':`${S.good} Press and hold POWER to turn it off, then turn it on as usual. The app then checks what it is running.`)+(S.note?notice(S.note.b):`<div class="mid"><div class="keys">${key('POWER','pw tap')}</div></div>`)+acts(btn('final','Check the radio')))},
   fault(){const f=S.fault,p=now(),P=PART[p],pct=Math.floor((f.at||0)*100);
@@ -1243,7 +1244,7 @@ const screens={
   settings(){
     if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
     if(S.sub==='read')return draw(head('Saving your settings','Nothing on the radio is changed. Leave it on.')+bars(['menus','Menus'],['memories','Memories and keyer'],['copy','Full copy of its settings memory'])+'<p class="small" id="left"></p>');
-    if(S.sub==='compare')return draw(head('Comparing with the radio','Nothing on the radio is changed.')+bars(['compare','Menus, memories and keyer'])+'<p class="small" id="left"></p>');
+    if(S.sub==='compare')return draw(head('Comparing with the radio','Nothing on the radio is changed.')+bars(['compare','Menus, memories, and keyer'])+'<p class="small" id="left"></p>');
     if(S.sub==='put')return draw(head('Putting your settings back','Leave the radio on.')+bars(...(S.exact==='yes'&&S.useExact?[['exact','Exact copy']]:[]),['menus','Menus'],['memories','Memories and keyer'])+'<p class="small" id="left"></p>');
     if(S.sub==='diff'){const d=S.diff,n=d.menus.length+d.memories.length+d.keyer.length;
       return draw(head(n?`${plural(n,'setting')} ${n===1?'is':'are'} different`:'The radio already matches this backup',n?'Putting them back changes only these. Memories that aren’t in the backup are left alone.':d.odd.length?'Some menus don’t exist in the same form on this MAIN version. They are left alone.':'')+
@@ -1254,7 +1255,7 @@ const screens={
     if(S.book)return draw(head(S.fresh?'Your settings are saved':'Settings backup',`${S.fresh?`The file is in your downloads folder. `:''}Made ${new Date(S.book.made).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}${S.book.radio.main?`, MAIN ${esc(S.book.radio.main)}`:''}. ${S.book.copy?'Includes a full copy of the settings memory and factory alignment.':''}`)+
       `<div class="mid" style="align-items:stretch"><div class="book"><div class="tabs" role="tablist">${[['menus','Menus'],['memories','Memories'],['keyer','Keyer']].map(([k,t])=>`<button role="tab" aria-selected="${S.tab===k}" data-tab="${k}">${t}</button>`).join('')}${S.tab==='menus'?`<label><input type="checkbox" id="only" ${S.only?'checked':''}>Only what I changed from factory</label>`:''}</div><div class="sheet" tabindex="0" aria-label="${S.tab}">${sheet()}</div></div></div>`+
       acts(btn('compare','Compare with the radio'),btn('savebook','Save the file','alt'),btn('csv','Save memories as a spreadsheet','alt'),btn('shut','Close','alt')));
-    draw(head('Settings backup','Save every menu, memory and keyer message to a file. Put them back after a reset, or if you change your mind.')+
+    draw(head('Settings backup','Save every menu, memory, and keyer message to a file. Put them back after a reset, or if you change your mind.')+
       `<div class="mid"><div style="width:100%;max-width:900px">${S.note?`<div class="msg" role="alert" style="margin-bottom:16px">${esc(S.note)}</div>`:''}<div class="two"><button class="big" data-do="readnow"><b>Back up this radio</b><span>Radio on as usual, cable plugged in. Takes 1 to 5 minutes.</span></button><button class="big" data-do="openbook"><b>Open a backup</b><span>Look through it, compare it with the radio, or put it back.</span></button></div>${S.shelf.length?`<div class="list"><p class="small">Recent backups in this browser</p>${S.shelf.slice(0,4).map((b,k)=>`<button data-do="shelf" data-k="${k}">${new Date(b.made).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}: ${counts(b)}</button>`).join('')}</div>`:''}</div></div>`+acts(btn('leave','Back to updating','alt')))}
   ,hidden(){
     if(S.now)return draw(head(esc(S.now),'')+`<div class="mid testing">${wire('')}</div>`);
@@ -1485,7 +1486,7 @@ const nameOf=k=>{const m=D(k);return isPanel(k)?`${m.g}: ${m.n}`:m?`${m.group}: 
 const told=(k,v)=>{const m=defOf(k),t=m&&meaning(m,v);return t===null||t===undefined||!m?v:t};
 const same=(m,a,b)=>a===b||(m?.signed&&/^[+-]0+$/.test(a)&&/^[+-]0+$/.test(b))||(!!m?.msg&&(m.fe?a.trimEnd()===b.trimEnd():plain(a)===plain(b)));
 const changes=()=>[...PANEL.map(p=>p.id),...Object.keys(S.menus).filter(k=>!isPanel(k))].filter(k=>S.mset[k]!==undefined).map(k=>[isPanel(k)?k:+k,S.menus[k],S.mset[k]]);
-const inModes=s=>[...s].map(c=>MODES[c]).join(', ').replace(/, ([^,]*)$/,' or $1');
+const inModes=s=>listed([...s].map(c=>MODES[c]),'or');
 /* Why a control can't be used right now, if it can't. */
 const idle=k=>{const m=isPanel(k)&&PAN[k].modes,now=S.menus.MD0;return m&&now&&!m.includes(now)?`Only in ${inModes(m)}. The radio is in ${MODES[now]||'another mode'}`:''};
 const there=p=>p.does||p.hold||Object.hasOwn(S.menus,p.id),air=p=>p.g==='Transmits';

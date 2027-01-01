@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>rfBurner</title>
-<!-- rfBurner: updates the MAIN, DSP and TFT firmware of a Yaesu FTDX1200 over a serial cable, and backs up its settings.
+<!-- rfBurner: updates the MAIN, DSP, and TFT firmware of a Yaesu FTDX1200 over a serial cable, and backs up its settings.
      Provided as is, with absolutely no warranty. One file, nothing to install: open it in Chrome. It works offline and sends nothing anywhere.
      Contains no Yaesu firmware. The Barlow typeface is embedded under the SIL Open Font License 1.1. -->
 <style>
@@ -64,7 +64,7 @@
   <h3>Using an Android phone</h3>
   <p>Open the web version in Chrome, not a downloaded copy. Plug the adapter into the phone's USB-C port. The adapter needs an FTDI or Silicon Labs chip. The app keeps the screen on during an update. Don't press the phone's power button or switch to another app until it finishes.</p>
   <h3>The radio won't turn on, or its display is blank</h3>
-  <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP or TFT without the radio answering first.</p>
+  <p>Choose the firmware, press Connect, then choose “The radio can't start normally”. You can write MAIN, DSP, or TFT without the radio answering first.</p>
   <h3>Faster backups</h3>
   <p>Set menu 039 CAT RATE to 38400 and turn the radio off and on. A full backup then takes a minute or two.</p>
   <h3>Changing settings</h3>
@@ -72,7 +72,7 @@
   <h3>Turning the radio on and off</h3>
   <p>Use Turn radio on and Turn radio off at the side of the page, or at the top on a phone. Turning it on works only while its power supply is on, and takes a few seconds. Both are also in Radio settings. They are unavailable while a part is being updated.</p>
   <h3>Controls that transmit</h3>
-  <p>MOX, tuning, sending messages, VOX and break-in are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
+  <p>MOX, tuning, sending messages, VOX, and break-in are hidden until you turn on <b>Show controls that transmit</b> in Radio settings. The switch is off again each time you open the app. MOX and Transmit by CAT stop when you press Stop, when you leave the page, or after 30 seconds. If the app or the cable fails while transmitting, turn the radio off with its own power button.</p>
   <p>Some controls work only in certain modes. The keyer switch, for example, works only in CW. The list says so when the radio is in another mode.</p>
   <h3>Using other firmware</h3>
   <p>The app knows what the values mean on Yaesu's MAIN 01-14. A menu that doesn't fit is shown as the plain value the radio sends, and you can still change it. If your firmware comes with a menu definitions file, open it under Radio settings. The project's README says how to make one.</p>
